@@ -98,12 +98,16 @@ class MassiveDataSource(MarketDataSource):
             processed = 0
             for snap in snapshots:
                 try:
-                    price = snap.last_trade.price
-                    # Massive timestamps are Unix milliseconds → convert to seconds
-                    timestamp = snap.last_trade.timestamp / 1000.0
+                    trade = snap.last_trade
+                    if trade is None or trade.price is None:
+                        # No trade yet (or snapshot cleared overnight): leave unpriced.
+                        logger.debug("No last trade for %s", snap.ticker)
+                        continue
+                    # SIP timestamps are Unix nanoseconds → convert to seconds
+                    timestamp = trade.sip_timestamp / 1e9 if trade.sip_timestamp else None
                     self._cache.update(
                         ticker=snap.ticker,
-                        price=price,
+                        price=trade.price,
                         timestamp=timestamp,
                         session_open=_previous_close(snap),
                     )

@@ -3,6 +3,7 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
+from massive.rest.models import TickerSnapshot
 
 from app.market.cache import PriceCache
 from app.market.massive_client import MassiveDataSource
@@ -66,21 +67,16 @@ class TestPriceCacheSessionOpen:
         assert cache.update("AAPL", 150.0).session_open == 150.0
 
 
-def _snapshot(ticker: str, price: float, prev_close: float | None) -> MagicMock:
-    snap = MagicMock()
-    snap.ticker = ticker
-    snap.last_trade.price = price
-    snap.last_trade.timestamp = 1707580800000
-    if prev_close is None:
-        snap.prev_day = None
-    else:
-        snap.prev_day.close = prev_close
-    return snap
+def _snapshot(ticker: str, price: float, prev_close: float | None) -> TickerSnapshot:
+    raw: dict = {"ticker": ticker, "lastTrade": {"p": price, "t": 1707580800_000_000_000}}
+    if prev_close is not None:
+        raw["prevDay"] = {"c": prev_close}
+    return TickerSnapshot.from_dict(raw)
 
 
 @pytest.mark.asyncio
 class TestMassiveSessionOpen:
-    async def _poll(self, snapshots: list[MagicMock]) -> PriceCache:
+    async def _poll(self, snapshots: list[TickerSnapshot]) -> PriceCache:
         cache = PriceCache()
         source = MassiveDataSource(api_key="k", price_cache=cache, poll_interval=60.0)
         source._tickers = [s.ticker for s in snapshots]
