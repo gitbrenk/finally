@@ -130,7 +130,8 @@ class TestGenerateEvents:
         events = await _collect(cache, FakeRequest(disconnect_after=1, host=None))
         assert len(events) == 2
 
-    async def test_cancellation_ends_stream(self):
+    async def test_cancellation_propagates(self, caplog):
+        """Cancelling the consumer must cancel it, not end the stream normally."""
         cache = PriceCache()
         cache.update("AAPL", 190.0)
         received: list[str] = []
@@ -141,10 +142,13 @@ class TestGenerateEvents:
 
         task = asyncio.create_task(consume())
         await asyncio.sleep(0.05)
-        task.cancel()
-        await asyncio.wait({task}, timeout=1)
-        assert task.done()
+        with caplog.at_level("INFO", logger="app.market.stream"):
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        assert task.cancelled()
         assert received[0] == "retry: 1000\n\n"
+        assert "SSE stream cancelled" in caplog.text
 
 
 @pytest.mark.asyncio
