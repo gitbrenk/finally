@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 
 
 class MarketDataSource(ABC):
@@ -23,11 +24,17 @@ class MarketDataSource(ABC):
     """
 
     @abstractmethod
-    async def start(self, tickers: list[str]) -> None:
+    async def start(
+        self, tickers: list[str], initial_prices: Mapping[str, float] | None = None
+    ) -> None:
         """Begin producing price updates for the given tickers.
 
         Starts a background task that periodically writes to the PriceCache.
         Must be called exactly once. Calling start() twice is undefined behavior.
+
+        `initial_prices` are the last known prices (e.g. persisted before a
+        restart). Simulated sources continue from them; sources that read real
+        live prices ignore them.
         """
 
     @abstractmethod

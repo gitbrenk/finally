@@ -27,9 +27,9 @@ from app.market import PriceCache, PriceUpdate, MarketDataSource, create_market_
   - `remove(ticker)`
   - `version` property — monotonic counter, increments on every update (for SSE change detection)
 
-- **`MarketDataSource`** — Abstract interface implemented by `SimulatorDataSource` and `MassiveDataSource`. Lifecycle: `start(tickers)` -> `add_ticker()` / `remove_ticker()` -> `stop()`.
+- **`MarketDataSource`** — Abstract interface implemented by `SimulatorDataSource`, `MassiveDataSource` (paid plan, live snapshots) and `MassiveEodDataSource` (free plan: real end-of-day closes moved by the simulator). Lifecycle: `start(tickers, initial_prices=None)` -> `add_ticker()` / `remove_ticker()` -> `stop()`. Pass the last persisted prices as `initial_prices` so simulated prices carry on after a restart; the paid Massive source ignores them.
 
-- **`create_market_data_source(cache)`** — Factory. Returns `MassiveDataSource` if `MASSIVE_API_KEY` is set, otherwise `SimulatorDataSource`.
+- **`create_market_data_source(cache)`** — Factory. No `MASSIVE_API_KEY` → `SimulatorDataSource`; key with `MASSIVE_PLAN=paid` → `MassiveDataSource`; key otherwise (free plan, the default) → `MassiveEodDataSource`.
 
 ### SSE Streaming
 

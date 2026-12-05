@@ -6,6 +6,7 @@ import asyncio
 import logging
 import math
 import random
+from collections.abc import Mapping
 
 import numpy as np
 
@@ -52,9 +53,13 @@ class GBMSimulator:
         tickers: list[str],
         dt: float = DEFAULT_DT,
         event_probability: float = 0.001,
+        initial_prices: Mapping[str, float] | None = None,
     ) -> None:
         self._dt = dt
         self._event_prob = event_probability
+        # Starting prices that win over the seed/random price. Also remembers the
+        # last price of removed tickers, so a re-add continues from there.
+        self._initial: dict[str, float] = {t: p for t, p in (initial_prices or {}).items() if p > 0}
 
         # Per-ticker state
         self._tickers: list[str] = []
@@ -129,7 +134,7 @@ class GBMSimulator:
         if ticker not in self._prices:
             return
         self._tickers.remove(ticker)
-        del self._prices[ticker]
+        self._initial[ticker] = self._prices.pop(ticker)
         del self._params[ticker]
         self._rebuild_cholesky()
 
@@ -148,7 +153,9 @@ class GBMSimulator:
         if ticker in self._prices:
             return
         self._tickers.append(ticker)
-        self._prices[ticker] = SEED_PRICES.get(ticker, random.uniform(50.0, 300.0))
+        self._prices[ticker] = (
+            self._initial.get(ticker) or SEED_PRICES.get(ticker) or random.uniform(50.0, 300.0)
+        )
         self._params[ticker] = TICKER_PARAMS.get(ticker, dict(DEFAULT_PARAMS))
 
     def _rebuild_cholesky(self) -> None:
@@ -209,23 +216,30 @@ class SimulatorDataSource(MarketDataSource):
         price_cache: PriceCache,
         update_interval: float = 0.5,
         event_probability: float = 0.001,
+        reference_prices: Mapping[str, float] | None = None,
     ) -> None:
         self._cache = price_cache
         self._interval = update_interval
         self._event_prob = event_probability
+        # Optional per-ticker session open (e.g. a real previous close); without
+        # one, the cache uses the first price seen.
+        self._reference = dict(reference_prices or {})
         self._sim: GBMSimulator | None = None
         self._task: asyncio.Task | None = None
 
-    async def start(self, tickers: list[str]) -> None:
+    async def start(
+        self, tickers: list[str], initial_prices: Mapping[str, float] | None = None
+    ) -> None:
         self._sim = GBMSimulator(
             tickers=tickers,
             event_probability=self._event_prob,
+            initial_prices=initial_prices,
         )
         # Seed the cache with initial prices so SSE has data immediately
         for ticker in tickers:
             price = self._sim.get_price(ticker)
             if price is not None:
-                self._cache.update(ticker=ticker, price=price)
+                self._write(ticker, price)
         self._task = asyncio.create_task(self._run_loop(), name="simulator-loop")
         logger.info("Simulator started with %d tickers", len(tickers))
 
@@ -245,7 +259,7 @@ class SimulatorDataSource(MarketDataSource):
             # Seed cache immediately so the ticker has a price right away
             price = self._sim.get_price(ticker)
             if price is not None:
-                self._cache.update(ticker=ticker, price=price)
+                self._write(ticker, price)
             logger.info("Simulator: added ticker %s", ticker)
 
     async def remove_ticker(self, ticker: str) -> None:
@@ -264,7 +278,10 @@ class SimulatorDataSource(MarketDataSource):
                 if self._sim:
                     prices = self._sim.step()
                     for ticker, price in prices.items():
-                        self._cache.update(ticker=ticker, price=price)
+                        self._write(ticker, price)
             except Exception:
                 logger.exception("Simulator step failed")
             await asyncio.sleep(self._interval)
+
+    def _write(self, ticker: str, price: float) -> None:
+        self._cache.update(ticker=ticker, price=price, session_open=self._reference.get(ticker))
