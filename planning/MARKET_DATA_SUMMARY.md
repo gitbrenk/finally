@@ -25,14 +25,14 @@ MarketDataSource (ABC)
 
 | File | Purpose |
 |------|---------|
-| `models.py` | `PriceUpdate` — immutable frozen dataclass (ticker, price, previous_price, timestamp, change, direction) |
+| `models.py` | `PriceUpdate` — immutable frozen dataclass (ticker, price, previous_price, timestamp, change, direction, session_open, session_change_percent) |
 | `interface.py` | `MarketDataSource` — abstract base class defining `start/stop/add_ticker/remove_ticker/get_tickers` |
-| `cache.py` | `PriceCache` — thread-safe price store with version counter for SSE change detection |
+| `cache.py` | `PriceCache` — thread-safe price store with version counter for SSE change detection; tracks a per-ticker session open price |
 | `seed_prices.py` | Realistic seed prices, per-ticker GBM params (drift/volatility), correlation groups |
 | `simulator.py` | `GBMSimulator` (Geometric Brownian Motion with Cholesky-correlated moves) + `SimulatorDataSource` |
-| `massive_client.py` | `MassiveDataSource` — REST polling client for Polygon.io via the `massive` package |
+| `massive_client.py` | `MassiveDataSource` — REST polling client for Polygon.io via the `massive` package; uses previous-day close as session open |
 | `factory.py` | `create_market_data_source()` — selects simulator or Massive based on `MASSIVE_API_KEY` env var |
-| `stream.py` | `create_stream_router()` — FastAPI SSE endpoint factory using version-based change detection |
+| `stream.py` | `create_stream_router()` — FastAPI SSE endpoint factory using version-based change detection (new router per call) |
 
 ### Key Design Decisions
 
@@ -44,7 +44,7 @@ MarketDataSource (ABC)
 
 ## Test Suite
 
-**73 tests, all passing.** 6 test modules in `backend/tests/market/`.
+**87 tests, all passing.** 8 test modules in `backend/tests/market/`.
 
 | Module | Tests | Coverage |
 |--------|-------|----------|
@@ -53,9 +53,11 @@ MarketDataSource (ABC)
 | test_simulator.py | 17 | simulator.py: 98% |
 | test_simulator_source.py | 10 | (integration tests) |
 | test_factory.py | 7 | factory.py: 100% |
-| test_massive.py | 13 | massive_client.py: 56% (expected — API methods mocked) |
+| test_massive.py | 13 | massive_client.py: 95% |
+| test_session_open.py | 12 | session open across models, cache, Massive |
+| test_stream.py | 2 | stream.py: 42% (router factory only; the SSE generator loop is untested) |
 
-Overall coverage: 84%.
+Overall coverage: 92%.
 
 ## Code Review & Fixes Applied
 
@@ -68,6 +70,13 @@ A comprehensive code review identified 7 issues. All were resolved:
 5. **Correlation constants cleaned up** — removed unused `DEFAULT_CORR`, consolidated into `CROSS_GROUP_CORR`
 6. **Unused test imports removed** — `pytest`, `math`, `asyncio` cleaned from 4 test files
 7. **Massive test mocks fixed** — `source._client` set in tests, patches target correct names
+
+### Follow-up: Session Open Price & Router Fix
+
+Added after the PLAN.md contract review (§6 of `PLAN.md`):
+
+- **Session open price** — every `PriceUpdate` carries `session_open` and `session_change_percent`, which drive the "daily change %" column and are included in the SSE payload. The simulator uses the first price seen per ticker; Massive uses the previous-day close (`prev_day.close`) when valid, otherwise the first price seen. `PriceCache.update(..., session_open=...)` lets a source set it explicitly; `remove()` resets it.
+- **Duplicate SSE route** — `create_stream_router()` previously added routes to a shared module-level router, so calling it twice registered `/api/stream/prices` twice. It now builds a new `APIRouter` per call.
 
 ## Demo
 
@@ -92,6 +101,7 @@ await source.start(["AAPL", "GOOGL", "MSFT", ...])
 
 # Read prices
 update = cache.get("AAPL")          # PriceUpdate or None
+update.session_change_percent      # % change vs session open ("daily change")
 price = cache.get_price("AAPL")     # float or None
 all_prices = cache.get_all()        # dict[str, PriceUpdate]
 
