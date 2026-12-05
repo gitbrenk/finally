@@ -12,8 +12,8 @@ This is the capstone project for an agentic AI coding course. It is built entire
 
 | Component | Status | Reference |
 |---|---|---|
-| Market data (simulator, Massive client, price cache, SSE endpoint) | ✅ Complete — 73 tests passing | `planning/MARKET_DATA_SUMMARY.md` |
-| Market data follow-ups (session open price, tracked-ticker union) | ⏳ To do — see §6 | — |
+| Market data (simulator, Massive client, price cache, SSE endpoint) | ✅ Complete — 87 tests passing (incl. session open price) | `planning/MARKET_DATA_SUMMARY.md` |
+| Tracked-ticker union (watchlist + open positions) | ⏳ To do — Backend agent, when wiring the watchlist/portfolio to the data source | §6 |
 | Database, portfolio, watchlist, chat APIs | ⏳ To do — Backend agent | §7–§9 |
 | Frontend | ⏳ To do — Frontend agent | §10 |
 | Docker, scripts | ⏳ To do | §11 |
@@ -201,7 +201,7 @@ The simulator has no real previous close, so "daily change %" is defined against
 - **Simulator**: the first price recorded for the ticker since the data source started (i.e. the seed price, or the random start price for a non-seeded ticker).
 - **Massive**: the previous day's close from the snapshot (`prevDay.c`) when present, otherwise the first price seen since start.
 
-The price cache stores this per ticker and the SSE payload exposes it (below). *Follow-up for the market data component:* `PriceCache` / `PriceUpdate` do not yet carry `session_open`; this must be added before the frontend shows daily change.
+The price cache stores this per ticker and the SSE payload exposes it (below). Implemented in `PriceCache.update(..., session_open=...)` and `PriceUpdate.session_change_percent`.
 
 ### SSE Streaming
 
@@ -228,7 +228,7 @@ The price cache stores this per ticker and the SSE payload exposes it (below). *
 }
 ```
 
-- `timestamp` is Unix seconds (float). `change` / `change_percent` / `direction` are relative to the **previous tick** (drive the flash animation); `session_open` / `session_change_percent` drive the "daily change %" column. (`session_*` fields: pending follow-up above.)
+- `timestamp` is Unix seconds (float). `change` / `change_percent` / `direction` are relative to the **previous tick** (drive the flash animation); `session_open` / `session_change_percent` drive the "daily change %" column.
 - A ticker with no price yet is simply absent from the object.
 - Client handles reconnection automatically (EventSource has built-in retry)
 
