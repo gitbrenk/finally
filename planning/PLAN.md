@@ -13,10 +13,13 @@ This is the capstone project for an agentic AI coding course. It is built entire
 | Component | Status | Reference |
 |---|---|---|
 | Market data (simulator, Massive client, price cache, SSE endpoint) | ✅ Complete — 98 tests passing (incl. session open price) | `planning/MARKET_DATA_SUMMARY.md` |
+| Massive timestamp fix (client read a non-existent `last_trade.timestamp`, so Massive mode never priced anything) | 🔧 Fixed on branch `fix/massive-timestamp` | §6 |
+| Market data follow-ups: factory reads `MASSIVE_API_KEY` and `MASSIVE_POLL_INTERVAL` from settings (not `os.environ`); `PriceCache.remove()` bumps `version`; SSE sends `{}` when nothing is tracked | ⏳ To do — Backend agent | §5, §6 |
 | Tracked-ticker union (watchlist + open positions) | ⏳ To do — Backend agent, when wiring the watchlist/portfolio to the data source | §6 |
 | Database, portfolio, watchlist, chat APIs | ⏳ To do — Backend agent | §7–§9 |
 | Frontend | ⏳ To do — Frontend agent | §10 |
 | Docker, scripts | ⏳ To do | §11 |
+| Repo hygiene: `.gitignore` (`lib/` → `/lib/`; add `db/*.db`, `node_modules/`, `.next/`, `out/`), `db/.gitkeep`, `.env.example` | ⏳ To do — first agent to touch the repo root | §4, §5 |
 | E2E tests | ⏳ To do | §12 |
 
 Sections §6 and §8 are the **contract** between the frontend and backend agents. If an implementation needs to deviate from a documented payload, update this document first.
@@ -145,8 +148,11 @@ MASSIVE_API_KEY=
 LLM_MOCK=false
 
 # Optional: SQLite file location. Default: <project root>/db/finally.db
-# (in the container: /app/db/finally.db)
+# (the Dockerfile sets DB_PATH=/app/db/finally.db)
 DB_PATH=
+
+# Optional: Massive poll interval in seconds (default 15 — free tier)
+MASSIVE_POLL_INTERVAL=15
 ```
 
 ### Behavior
@@ -155,7 +161,8 @@ DB_PATH=
 - If `MASSIVE_API_KEY` is absent or empty → backend uses the built-in market simulator
 - If `LLM_MOCK=true` → backend returns deterministic mock LLM responses (for E2E tests)
 - The backend reads `.env` from the project root (mounted into the container or read via docker `--env-file`). For local development the settings module resolves `.env` relative to the project root (the parent of `backend/`), not the current working directory, so `uv run` from `backend/` works.
-- All configuration is read through a single settings module (pydantic-settings).
+- All configuration is read through a single settings module (pydantic-settings). **The settings object is the only reader of configuration**: nothing reads `os.environ` directly. pydantic-settings does not export `.env` values into `os.environ`, so code that needs a key gets it passed in explicitly — e.g. `create_market_data_source(cache, api_key=settings.massive_api_key)` and `acompletion(..., api_key=settings.openrouter_api_key)`. (Otherwise local `uv run` silently ignores keys in `.env`; Docker's `--env-file` hides the bug.)
+- If `OPENROUTER_API_KEY` is missing and `LLM_MOCK` is not `true`, the app still starts normally; `POST /api/chat` returns `502 llm_error` with message `"OPENROUTER_API_KEY not set"`.
 
 ---
 
@@ -180,7 +187,7 @@ Both the simulator and the Massive client implement the same abstract interface.
 - Polls for the union of all watched tickers on a configurable interval
 - Free tier (5 calls/min): poll every 15 seconds
 - Paid tiers: poll every 2-15 seconds depending on tier
-- Parses REST response into the same format as the simulator
+- Parses REST response into the same format as the simulator. The price is `lastTrade.p` (SDK: `last_trade.price`); the trade timestamp is `lastTrade.t` (SDK: `last_trade.sip_timestamp`) in Unix **nanoseconds** — divide by 1e9. A snapshot with no `lastTrade` (e.g. data cleared overnight) leaves the ticker unpriced (`no_price`).
 
 ### Shared Price Cache
 
@@ -230,6 +237,7 @@ The price cache stores this per ticker and the SSE payload exposes it (below). I
 
 - `timestamp` is Unix seconds (float). `change` / `change_percent` / `direction` are relative to the **previous tick** (drive the flash animation); `session_open` / `session_change_percent` drive the "daily change %" column.
 - A ticker with no price yet is simply absent from the object.
+- **Each event is the complete current state.** The client **replaces** its price map with each event; it does not merge. Removing a ticker bumps the cache version, so an event without it is sent promptly; when nothing is tracked the server sends `data: {}`.
 - Client handles reconnection automatically (EventSource has built-in retry)
 
 ---
@@ -295,6 +303,15 @@ All timestamps are stored as UTC ISO-8601 strings (e.g. `2026-12-05T14:30:00.123
 - `actions` TEXT (JSON — trades executed, watchlist changes made; null for user messages)
 - `created_at` TEXT (ISO timestamp)
 
+### Startup and Shutdown Order (FastAPI lifespan)
+
+1. Initialize the database (create tables, seed if needed); delete snapshots older than 7 days.
+2. Read the tracked tickers (watchlist ∪ open positions) and `await source.start(tickers)` — for Massive this includes the first poll.
+3. Record the startup portfolio snapshot (after step 2, so positions are valued at cached prices, not `avg_cost`).
+4. Start the 30-second snapshot task.
+
+On shutdown: cancel the snapshot task, then `await source.stop()`.
+
 ### Default Seed Data
 
 - One user profile: `id="default"`, `cash_balance=10000.0`
@@ -337,6 +354,8 @@ All timestamps are stored as UTC ISO-8601 strings (e.g. `2026-12-05T14:30:00.123
 
 - All requests and responses are JSON. Tickers are normalized to upper case and must match `^[A-Z][A-Z0-9.]{0,9}$`.
 - Prices and money values are numbers (floats) in USD; timestamps in REST responses are UTC ISO-8601 strings.
+- All `*_percent` fields (in SSE and REST) are **percentages, not fractions**: `1.5` means 1.5 %.
+- Request validation failures (malformed JSON, missing field, wrong type) return `400 invalid_request` in the error shape below — the backend installs a `RequestValidationError` handler so FastAPI's default `422 {"detail": [...]}` never reaches the client.
 - Errors use one shape with an appropriate status code:
 
 ```json
@@ -345,14 +364,14 @@ All timestamps are stored as UTC ISO-8601 strings (e.g. `2026-12-05T14:30:00.123
 
 | Status | `code` values |
 |---|---|
-| 400 | `invalid_ticker`, `invalid_quantity`, `invalid_side`, `insufficient_cash`, `insufficient_shares`, `no_price` |
+| 400 | `invalid_request`, `invalid_ticker`, `invalid_quantity`, `invalid_side`, `insufficient_cash`, `insufficient_shares`, `no_price` |
 | 404 | `not_found` (e.g. removing a ticker not on the watchlist) |
 | 409 | `already_exists` (adding a ticker already on the watchlist) |
 | 502 | `llm_error` (LLM call failed or returned unparseable output) |
 
 ### Trade Rules (manual and AI trades)
 
-- `quantity` must be > 0 and is rounded to 4 decimal places; `side` is `"buy"` or `"sell"`.
+- `quantity` must be > 0 and is rounded to 4 decimal places; a quantity that rounds to 0 is rejected with `invalid_quantity`. `side` is `"buy"` or `"sell"`.
 - The fill price is the current price in the price cache. If the ticker has no cached price (not tracked, or no price received yet), the trade is rejected with `no_price`. Trading a ticker that is tracked only because of an open position is allowed (sells of held positions always work once priced).
 - Buys require `cash_balance >= quantity × price`; sells require `quantity <= shares held`.
 - A trade is atomic: cash, position and trade log update in one transaction, then a portfolio snapshot is recorded.
@@ -418,12 +437,16 @@ A position with no cached price uses `avg_cost` as its `current_price` (P&L 0) s
       { "ticker": "TSLA", "side": "buy", "quantity": 500, "status": "failed", "error": "insufficient_cash" }
     ],
     "watchlist_changes": [
-      { "ticker": "PYPL", "action": "add", "status": "applied" }
+      { "ticker": "PYPL", "action": "add", "status": "applied" },
+      { "ticker": "AAPL", "action": "add", "status": "failed", "error": "already_exists" }
     ]
   },
   "created_at": "2026-12-05T14:30:01Z"
 }
 ```
+
+- Trade results carry `price` only when `status` is `"executed"`, and `error` only when it is `"failed"`.
+- Watchlist changes mirror the trade shape: `status` is `"applied"` or `"failed"`; on failure `error` is `already_exists` (add of a ticker already watched), `not_found` (remove of a ticker not watched) or `invalid_ticker`.
 
 `GET /api/chat` is not required; the frontend starts with an empty chat panel on page load (history lives in the DB for LLM context only).
 
@@ -444,7 +467,7 @@ When the user sends a chat message, the backend:
 1. Loads the user's current portfolio context (cash, positions with P&L, watchlist with live prices, total portfolio value)
 2. Loads recent conversation history from the `chat_messages` table (the last 20 messages)
 3. Constructs a prompt with a system message, portfolio context, conversation history, and the user's new message
-4. Calls the LLM via LiteLLM → OpenRouter, requesting structured output, using the cerebras-inference skill
+4. Calls the LLM via LiteLLM → OpenRouter, requesting structured output, using the cerebras-inference skill. Use the async `await litellm.acompletion(...)` (same arguments as the skill's `completion`) with `timeout=30` — the synchronous call would block the event loop, stalling the simulator, SSE streams and snapshot task
 5. Parses the complete structured JSON response
 6. Auto-executes any trades or watchlist changes specified in the response
 7. Stores the message and executed actions in `chat_messages`
@@ -467,8 +490,9 @@ The LLM is instructed to respond with JSON matching this schema:
 ```
 
 - `message` (required): The conversational text shown to the user
-- `trades` (optional): Array of trades to auto-execute. Each trade goes through the same validation as manual trades (sufficient cash for buys, sufficient shares for sells)
-- `watchlist_changes` (optional): Array of watchlist modifications
+- `trades` (required, may be empty): Array of trades to auto-execute. Each trade goes through the same validation as manual trades (sufficient cash for buys, sufficient shares for sells)
+- `watchlist_changes` (required, may be empty): Array of watchlist modifications
+- In the Pydantic response model: `side: Literal["buy", "sell"]`, `action: Literal["add", "remove"]`, `quantity > 0`. Every property is required (empty arrays allowed) because strict structured-output modes require it.
 
 ### Auto-Execution
 
@@ -580,7 +604,7 @@ The SQLite database persists via a named Docker volume:
 docker run -v finally-data:/app/db -p 8000:8000 --env-file .env finally
 ```
 
-The `db/` directory in the project root maps to `/app/db` in the container. The backend writes `finally.db` to this path.
+Image layout: the backend lives at `/app` and the frontend export at `/app/static`; the Dockerfile sets `ENV DB_PATH=/app/db/finally.db`. The named volume `finally-data` is mounted at `/app/db`, and the backend writes `finally.db` there. (The project's own `db/` directory is used only for local `uv run`, or if you choose a bind mount instead of the named volume.)
 
 ### Start/Stop Scripts
 
@@ -636,6 +660,6 @@ The container is designed to deploy to AWS App Runner, Render, or any container 
 - Sell shares: cash increases, position updates or disappears
 - Portfolio visualization: heatmap renders with correct colors, P&L chart has data points
 - AI chat (mocked): send `buy 1 AAPL`, receive a response, trade execution appears inline; send `fail` and see the error state (mock rules in §9)
-- SSE resilience: use Playwright `page.route('**/api/stream/prices', r => r.abort())` (or close the EventSource) to drop the stream; verify the status dot turns yellow/red, then remove the route and verify it returns to green and prices resume
+- SSE resilience: `page.route(...)` only intercepts **new** requests, so it cannot cut a stream that is already open. Install `page.route('**/api/stream/prices', r => r.abort())` first, then force a new connection (e.g. `page.reload()`); verify the status dot is yellow, then `page.unroute(...)` and verify it returns to green and prices resume. Dot states: green = `EventSource.OPEN`, yellow = `CONNECTING` (EventSource is retrying), red = `CLOSED`.
 
 Test selectors: the frontend adds `data-testid` attributes on key elements (watchlist rows `watchlist-row-<TICKER>`, `cash-balance`, `total-value`, `connection-status`, `chat-input`, `chat-message`, `position-row-<TICKER>`) so E2E tests don't depend on layout or styling.
