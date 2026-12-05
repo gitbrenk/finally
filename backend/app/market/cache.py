@@ -17,25 +17,42 @@ class PriceCache:
 
     def __init__(self) -> None:
         self._prices: dict[str, PriceUpdate] = {}
+        self._session_open: dict[str, float] = {}
         self._lock = Lock()
         self._version: int = 0  # Monotonically increasing; bumped on every update
 
-    def update(self, ticker: str, price: float, timestamp: float | None = None) -> PriceUpdate:
+    def update(
+        self,
+        ticker: str,
+        price: float,
+        timestamp: float | None = None,
+        session_open: float | None = None,
+    ) -> PriceUpdate:
         """Record a new price for a ticker. Returns the created PriceUpdate.
 
         Automatically computes direction and change from the previous price.
         If this is the first update for the ticker, previous_price == price (direction='flat').
+
+        The session open price (reference for "daily change %") is the first price
+        recorded for the ticker, unless the data source supplies one explicitly
+        (e.g. Massive's previous-day close), which then replaces it.
         """
         with self._lock:
             ts = timestamp or time.time()
             prev = self._prices.get(ticker)
             previous_price = prev.price if prev else price
 
+            if session_open is not None:
+                self._session_open[ticker] = round(session_open, 2)
+            else:
+                self._session_open.setdefault(ticker, round(price, 2))
+
             update = PriceUpdate(
                 ticker=ticker,
                 price=round(price, 2),
                 previous_price=round(previous_price, 2),
                 timestamp=ts,
+                session_open=self._session_open[ticker],
             )
             self._prices[ticker] = update
             self._version += 1
@@ -60,6 +77,7 @@ class PriceCache:
         """Remove a ticker from the cache (e.g., when removed from watchlist)."""
         with self._lock:
             self._prices.pop(ticker, None)
+            self._session_open.pop(ticker, None)
 
     @property
     def version(self) -> int:

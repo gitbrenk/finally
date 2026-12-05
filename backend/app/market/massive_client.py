@@ -105,6 +105,7 @@ class MassiveDataSource(MarketDataSource):
                         ticker=snap.ticker,
                         price=price,
                         timestamp=timestamp,
+                        session_open=_previous_close(snap),
                     )
                     processed += 1
                 except (AttributeError, TypeError) as e:
@@ -126,3 +127,12 @@ class MassiveDataSource(MarketDataSource):
             market_type=SnapshotMarketType.STOCKS,
             tickers=self._tickers,
         )
+
+
+def _previous_close(snap: object) -> float | None:
+    """Previous day's close from a snapshot, or None if missing/invalid."""
+    prev_day = getattr(snap, "prev_day", None)
+    close = getattr(prev_day, "close", None) if prev_day is not None else None
+    if isinstance(close, (int, float)) and not isinstance(close, bool) and close > 0:
+        return float(close)
+    return None
