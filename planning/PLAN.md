@@ -12,9 +12,9 @@ This is the capstone project for an agentic AI coding course. It is built entire
 
 | Component | Status | Reference |
 |---|---|---|
-| Market data (simulator, Massive client, price cache, SSE endpoint) | ✅ Complete — 98 tests passing (incl. session open price) | `planning/MARKET_DATA_SUMMARY.md` |
-| Massive timestamp fix (client read a non-existent `last_trade.timestamp`, so Massive mode never priced anything) | 🔧 Fixed on branch `fix/massive-timestamp` | §6 |
-| Price continuity across restarts (`start(tickers, initial_prices)`) and Massive free-plan source (`MassiveEodDataSource`, `MASSIVE_PLAN`) | 🔧 Implemented on branch `feat/price-continuity-massive-free` | §6 |
+| Market data (simulator, Massive client, price cache, SSE endpoint) | ✅ Complete — 116 tests passing (incl. session open price, price continuity, Massive free plan) | `planning/MARKET_DATA_SUMMARY.md` |
+| Massive timestamp fix (client read a non-existent `last_trade.timestamp`, so Massive mode never priced anything) | ✅ Fixed (PR #3) | §6 |
+| Price continuity across restarts (`start(tickers, initial_prices)`) and Massive free-plan source (`MassiveEodDataSource`, `MASSIVE_PLAN`) | ✅ Market data side done (PR #6); the `last_prices` table and wiring are ⏳ to do — Backend agent | §6, §7 |
 | Market data follow-ups: factory reads `MASSIVE_API_KEY`, `MASSIVE_PLAN` and `MASSIVE_POLL_INTERVAL` from settings (not `os.environ`); `PriceCache.remove()` bumps `version`; SSE sends `{}` when nothing is tracked | ⏳ To do — Backend agent | §5, §6 |
 | Tracked-ticker union (watchlist + open positions) | ⏳ To do — Backend agent, when wiring the watchlist/portfolio to the data source | §6 |
 | Database, portfolio, watchlist, chat APIs | ⏳ To do — Backend agent | §7–§9 |
