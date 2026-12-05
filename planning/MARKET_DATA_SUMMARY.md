@@ -4,14 +4,15 @@
 
 ## What Was Built
 
-A complete market data subsystem in `backend/app/market/` (8 modules, ~500 lines) providing live price simulation and real market data via a unified interface.
+A complete market data subsystem in `backend/app/market/` (9 modules, ~430 statements) providing live price simulation and real market data via a unified interface.
 
 ### Architecture
 
 ```
 MarketDataSource (ABC)
-├── SimulatorDataSource  →  GBM simulator (default, no API key needed)
-└── MassiveDataSource    →  Polygon.io REST poller (when MASSIVE_API_KEY set)
+├── SimulatorDataSource   →  GBM simulator (default, no API key needed)
+├── MassiveEodDataSource  →  Massive free plan: real closes + simulator (MASSIVE_PLAN=free, default)
+└── MassiveDataSource     →  Massive paid plan: live snapshot poller (MASSIVE_PLAN=paid)
         │
         ▼
    PriceCache (thread-safe, in-memory)
@@ -26,12 +27,13 @@ MarketDataSource (ABC)
 | File | Purpose |
 |------|---------|
 | `models.py` | `PriceUpdate` — immutable frozen dataclass (ticker, price, previous_price, timestamp, change, direction, session_open, session_change_percent) |
-| `interface.py` | `MarketDataSource` — abstract base class defining `start/stop/add_ticker/remove_ticker/get_tickers` |
+| `interface.py` | `MarketDataSource` — abstract base class defining `start(tickers, initial_prices=None)/stop/add_ticker/remove_ticker/get_tickers` |
 | `cache.py` | `PriceCache` — thread-safe price store with version counter for SSE change detection; tracks a per-ticker session open price |
 | `seed_prices.py` | Realistic seed prices, per-ticker GBM params (drift/volatility), correlation groups |
-| `simulator.py` | `GBMSimulator` (Geometric Brownian Motion with Cholesky-correlated moves) + `SimulatorDataSource` |
-| `massive_client.py` | `MassiveDataSource` — REST polling client for Polygon.io via the `massive` package; uses previous-day close as session open |
-| `factory.py` | `create_market_data_source()` — selects simulator or Massive based on `MASSIVE_API_KEY` env var |
+| `simulator.py` | `GBMSimulator` (Geometric Brownian Motion with Cholesky-correlated moves; starts from carried-on prices, keeps a removed ticker's last price) + `SimulatorDataSource` (optional `reference_prices` as session open) |
+| `massive_client.py` | `MassiveDataSource` — paid-plan REST snapshot poller via the `massive` package; reads `last_trade.sip_timestamp` (ns); uses previous-day close as session open |
+| `massive_eod.py` | `MassiveEodDataSource` — free-plan source: latest real closes from one grouped-daily call (walks back ≤5 days), simulator moves prices from them, close is session open; falls back to seeds on fetch failure |
+| `factory.py` | `create_market_data_source()` — no key → simulator; key + `MASSIVE_PLAN=paid` → `MassiveDataSource`; key otherwise → `MassiveEodDataSource` |
 | `stream.py` | `create_stream_router()` — FastAPI SSE endpoint factory using version-based change detection (new router per call) |
 
 ### Key Design Decisions
@@ -44,18 +46,22 @@ MarketDataSource (ABC)
 
 ## Test Suite
 
-**98 tests, all passing.** 8 test modules in `backend/tests/market/`.
+**116 tests, all passing.** 10 test modules in `backend/tests/market/`.
 
 | Module | Tests | Coverage |
 |--------|-------|----------|
 | test_models.py | 11 | models.py: 100% |
 | test_cache.py | 13 | cache.py: 100% |
-| test_simulator.py | 17 | simulator.py: 98% |
+| test_simulator.py | 19 | simulator.py: 98% |
 | test_simulator_source.py | 10 | (integration tests) |
-| test_factory.py | 7 | factory.py: 100% |
-| test_massive.py | 13 | massive_client.py: 95% |
+| test_initial_prices.py | 8 | carried-on prices, re-add continuity, reference prices |
+| test_factory.py | 9 | factory.py: 100% |
+| test_massive.py | 14 | massive_client.py: 92% |
+| test_massive_eod.py | 7 | massive_eod.py: 98% |
 | test_session_open.py | 12 | session open across models, cache, Massive |
 | test_stream.py | 13 | stream.py: 100% (router factory, SSE generator loop, endpoint) |
+
+Massive tests build fixtures from raw API JSON with the SDK's own models (`TickerSnapshot.from_dict`, `GroupedDailyAgg.from_dict`), not `MagicMock`, so a wrong attribute name fails the tests.
 
 Overall coverage: 98%.
 
@@ -78,6 +84,13 @@ Added after the PLAN.md contract review (§6 of `PLAN.md`):
 - **Session open price** — every `PriceUpdate` carries `session_open` and `session_change_percent`, which drive the "daily change %" column and are included in the SSE payload. The simulator uses the first price seen per ticker; Massive uses the previous-day close (`prev_day.close`) when valid, otherwise the first price seen. `PriceCache.update(..., session_open=...)` lets a source set it explicitly; `remove()` resets it.
 - **Duplicate SSE route** — `create_stream_router()` previously added routes to a shared module-level router, so calling it twice registered `/api/stream/prices` twice. It now builds a new `APIRouter` per call.
 
+### Follow-up: PLAN.md Review (December 2026)
+
+- **Massive timestamp bug (PR #3)** — the client read `last_trade.timestamp`, which the SDK's `LastTrade` doesn't have; every snapshot was skipped, so Massive mode never priced anything. It now reads `sip_timestamp / 1e9` (nanoseconds) and skips snapshots with no last trade. The `MagicMock` fixtures had hidden the bug.
+- **Price continuity (PR #6)** — `start(tickers, initial_prices)` lets simulated prices carry on after a restart. The backend still has to persist them (`last_prices` table, PLAN.md §7).
+- **Massive free plan (PR #6)** — the free Stocks Basic plan has no snapshot endpoint and end-of-day data only, so `MASSIVE_PLAN=free` (default) uses `MassiveEodDataSource`.
+- **Still to do** (PLAN.md §1): factory reads config from the settings module instead of `os.environ`; `PriceCache.remove()` bumps `version`; SSE sends `{}` when nothing is tracked.
+
 ## Demo
 
 A Rich terminal demo is available at `backend/market_data_demo.py`:
@@ -96,8 +109,11 @@ from app.market import PriceCache, create_market_data_source
 
 # Startup
 cache = PriceCache()
-source = create_market_data_source(cache)  # Reads MASSIVE_API_KEY
-await source.start(["AAPL", "GOOGL", "MSFT", ...])
+source = create_market_data_source(cache)  # Reads MASSIVE_API_KEY, MASSIVE_PLAN
+await source.start(
+    ["AAPL", "GOOGL", "MSFT", ...],
+    initial_prices={"AAPL": 191.20},  # last known prices, so simulated prices carry on
+)
 
 # Read prices
 update = cache.get("AAPL")          # PriceUpdate or None
