@@ -97,7 +97,7 @@ for snap in snapshots:
 - `last_trade.price` — current price for trading and display
 - `day.previous_close` — for calculating day change
 - `day.change_percent` — day change percentage
-- `last_trade.timestamp` — when the price was recorded
+- `last_trade.sip_timestamp` — when the trade was recorded (Unix **nanoseconds**; the SDK `LastTrade` has no `timestamp` field)
 
 ### 2. Single Ticker Snapshot
 
@@ -229,7 +229,7 @@ async def poll_massive(api_key: str, get_tickers, price_cache, interval: float =
                     ticker=snap.ticker,
                     price=snap.last_trade.price,
                     previous_close=snap.day.previous_close,
-                    timestamp=snap.last_trade.timestamp,
+                    timestamp=snap.last_trade.sip_timestamp / 1e9,
                 )
 
         await asyncio.sleep(interval)
@@ -246,6 +246,6 @@ The client raises exceptions for HTTP errors:
 ## Notes
 
 - The snapshot endpoint returns data for **all requested tickers in one call** — this is critical for staying within rate limits on the free tier
-- Timestamps from the API are Unix milliseconds
+- Trade timestamps (`lastTrade.t`, SDK `sip_timestamp`) are Unix **nanoseconds** — divide by 1e9 for seconds
 - During market closed hours, `last_trade.price` reflects the last traded price (may include after-hours)
 - The `day` object resets at market open; during pre-market, values may be from the previous session
