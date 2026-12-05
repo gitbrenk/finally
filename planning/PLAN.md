@@ -12,7 +12,7 @@ This is the capstone project for an agentic AI coding course. It is built entire
 
 | Component | Status | Reference |
 |---|---|---|
-| Market data (simulator, Massive client, price cache, SSE endpoint) | ✅ Complete — 87 tests passing (incl. session open price) | `planning/MARKET_DATA_SUMMARY.md` |
+| Market data (simulator, Massive client, price cache, SSE endpoint) | ✅ Complete — 98 tests passing (incl. session open price) | `planning/MARKET_DATA_SUMMARY.md` |
 | Tracked-ticker union (watchlist + open positions) | ⏳ To do — Backend agent, when wiring the watchlist/portfolio to the data source | §6 |
 | Database, portfolio, watchlist, chat APIs | ⏳ To do — Backend agent | §7–§9 |
 | Frontend | ⏳ To do — Frontend agent | §10 |
