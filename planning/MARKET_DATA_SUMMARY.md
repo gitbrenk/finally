@@ -44,7 +44,7 @@ MarketDataSource (ABC)
 
 ## Test Suite
 
-**87 tests, all passing.** 8 test modules in `backend/tests/market/`.
+**98 tests, all passing.** 8 test modules in `backend/tests/market/`.
 
 | Module | Tests | Coverage |
 |--------|-------|----------|
@@ -55,9 +55,9 @@ MarketDataSource (ABC)
 | test_factory.py | 7 | factory.py: 100% |
 | test_massive.py | 13 | massive_client.py: 95% |
 | test_session_open.py | 12 | session open across models, cache, Massive |
-| test_stream.py | 2 | stream.py: 42% (router factory only; the SSE generator loop is untested) |
+| test_stream.py | 13 | stream.py: 100% (router factory, SSE generator loop, endpoint) |
 
-Overall coverage: 92%.
+Overall coverage: 98%.
 
 ## Code Review & Fixes Applied
 
