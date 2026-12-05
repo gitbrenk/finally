@@ -14,7 +14,8 @@ This is the capstone project for an agentic AI coding course. It is built entire
 |---|---|---|
 | Market data (simulator, Massive client, price cache, SSE endpoint) | ✅ Complete — 98 tests passing (incl. session open price) | `planning/MARKET_DATA_SUMMARY.md` |
 | Massive timestamp fix (client read a non-existent `last_trade.timestamp`, so Massive mode never priced anything) | 🔧 Fixed on branch `fix/massive-timestamp` | §6 |
-| Market data follow-ups: factory reads `MASSIVE_API_KEY` and `MASSIVE_POLL_INTERVAL` from settings (not `os.environ`); `PriceCache.remove()` bumps `version`; SSE sends `{}` when nothing is tracked | ⏳ To do — Backend agent | §5, §6 |
+| Price continuity across restarts (`start(tickers, initial_prices)`) and Massive free-plan source (`MassiveEodDataSource`, `MASSIVE_PLAN`) | 🔧 Implemented on branch `feat/price-continuity-massive-free` | §6 |
+| Market data follow-ups: factory reads `MASSIVE_API_KEY`, `MASSIVE_PLAN` and `MASSIVE_POLL_INTERVAL` from settings (not `os.environ`); `PriceCache.remove()` bumps `version`; SSE sends `{}` when nothing is tracked | ⏳ To do — Backend agent | §5, §6 |
 | Tracked-ticker union (watchlist + open positions) | ⏳ To do — Backend agent, when wiring the watchlist/portfolio to the data source | §6 |
 | Database, portfolio, watchlist, chat APIs | ⏳ To do — Backend agent | §7–§9 |
 | Frontend | ⏳ To do — Frontend agent | §10 |
@@ -144,6 +145,9 @@ OPENROUTER_API_KEY=your-openrouter-api-key-here
 # If not set, the built-in market simulator is used (recommended for most users)
 MASSIVE_API_KEY=
 
+# Optional: your Massive plan. "free" (default, Stocks Basic) or "paid" (Starter or above)
+MASSIVE_PLAN=free
+
 # Optional: Set to "true" for deterministic mock LLM responses (testing)
 LLM_MOCK=false
 
@@ -151,13 +155,14 @@ LLM_MOCK=false
 # (the Dockerfile sets DB_PATH=/app/db/finally.db)
 DB_PATH=
 
-# Optional: Massive poll interval in seconds (default 15 — free tier)
+# Optional: Massive poll interval in seconds, paid plan only (default 15)
 MASSIVE_POLL_INTERVAL=15
 ```
 
 ### Behavior
 
-- If `MASSIVE_API_KEY` is set and non-empty → backend uses Massive REST API for market data
+- If `MASSIVE_API_KEY` is set and `MASSIVE_PLAN=paid` → backend polls Massive's live snapshot endpoint
+- If `MASSIVE_API_KEY` is set and `MASSIVE_PLAN` is `free` or unset → backend loads real end-of-day closes from Massive and the simulator moves prices from them (§6)
 - If `MASSIVE_API_KEY` is absent or empty → backend uses the built-in market simulator
 - If `LLM_MOCK=true` → backend returns deterministic mock LLM responses (for E2E tests)
 - The backend reads `.env` from the project root (mounted into the container or read via docker `--env-file`). For local development the settings module resolves `.env` relative to the project root (the parent of `backend/`), not the current working directory, so `uv run` from `backend/` works.
@@ -170,7 +175,9 @@ MASSIVE_POLL_INTERVAL=15
 
 ### Two Implementations, One Interface
 
-Both the simulator and the Massive client implement the same abstract interface. The backend selects which to use based on the environment variable. All downstream code (SSE streaming, price cache, frontend) is agnostic to the source.
+The simulator, the Massive paid client and the Massive free-plan source all implement the same abstract interface. The backend selects which to use based on the environment variables. All downstream code (SSE streaming, price cache, frontend) is agnostic to the source.
+
+`start(tickers, initial_prices=None)` takes the last known price per ticker (persisted in `last_prices`, §7). **Simulated prices carry on from the last price after a restart** instead of resetting to seed or random prices, so persisted positions and the P&L chart don't jump. Sources that read live real prices (Massive paid) ignore `initial_prices`.
 
 ### Simulator (Default)
 
@@ -178,15 +185,23 @@ Both the simulator and the Massive client implement the same abstract interface.
 - Updates at ~500ms intervals
 - Correlated moves across tickers (e.g., tech stocks move together)
 - Occasional random "events" — sudden 2-5% moves on a ticker for drama
-- Starts from realistic seed prices (e.g., AAPL ~$190, GOOGL ~$175, etc.)
+- Starts each ticker from, in order: its carried-on price (`initial_prices`), else a realistic seed price (e.g., AAPL ~$190, GOOGL ~$175), else a random price in $50–$300
+- A ticker that is removed and re-added in the same run continues from its last price
 - Runs as an in-process background task — no external dependencies
 
 ### Massive API (Optional)
 
-- REST API polling (not WebSocket) — simpler, works on all tiers
-- Polls for the union of all watched tickers on a configurable interval
-- Free tier (5 calls/min): poll every 15 seconds
-- Paid tiers: poll every 2-15 seconds depending on tier
+Massive must work on the **free plan**. Massive's free "Stocks Basic" plan does **not** include the snapshot endpoint and has end-of-day data only (5 calls/min); intraday data (15-minute delayed or real-time) starts with the paid Starter plan. So there are two modes, chosen by `MASSIVE_PLAN`:
+
+**Free plan (`MASSIVE_PLAN=free`, default) — real closes, simulated movement**
+- At startup, fetch the latest real closes with grouped daily (`GET /v2/aggs/grouped/locale/us/market/stocks/{date}`): one call returns every ticker. Walk back one day at a time (weekends, holidays, today's bar not yet published), at most 5 calls.
+- Run the simulator from those closes. Carried-on prices (`initial_prices`) win over the close; tickers added later start at their real close (the grouped response covers the whole market).
+- `session_open` is the real close, so "daily change %" is measured against it.
+- If the fetch fails (bad key, network, rate limit), log an error and fall back to seed prices — the app still starts.
+- The frontend labels prices as simulated from the last close (§8 health `"massive_eod"`, §10 header).
+
+**Paid plan (`MASSIVE_PLAN=paid`) — live snapshots**
+- REST API polling (not WebSocket) of the full-market snapshot endpoint for the union of all tracked tickers, every `MASSIVE_POLL_INTERVAL` seconds (default 15; 2–15 depending on tier)
 - Parses REST response into the same format as the simulator. The price is `lastTrade.p` (SDK: `last_trade.price`); the trade timestamp is `lastTrade.t` (SDK: `last_trade.sip_timestamp`) in Unix **nanoseconds** — divide by 1e9. A snapshot with no `lastTrade` (e.g. data cleared overnight) leaves the ticker unpriced (`no_price`).
 
 ### Shared Price Cache
@@ -206,7 +221,8 @@ The set of tickers the market data source tracks is the **union of the watchlist
 The simulator has no real previous close, so "daily change %" is defined against a **session open price**:
 
 - **Simulator**: the first price recorded for the ticker since the data source started (i.e. the seed price, or the random start price for a non-seeded ticker).
-- **Massive**: the previous day's close from the snapshot (`prevDay.c`) when present, otherwise the first price seen since start.
+- **Massive paid**: the previous day's close from the snapshot (`prevDay.c`) when present, otherwise the first price seen since start.
+- **Massive free**: the latest real close from grouped daily.
 
 The price cache stores this per ticker and the SSE payload exposes it (below). Implemented in `PriceCache.update(..., session_open=...)` and `PriceUpdate.session_change_percent`.
 
@@ -295,6 +311,12 @@ All timestamps are stored as UTC ISO-8601 strings (e.g. `2026-12-05T14:30:00.123
 - `total_value` REAL
 - `recorded_at` TEXT (ISO timestamp)
 
+**last_prices** — Last known price per ticker, so simulated prices carry on after a restart (§6). Market state, not user state, so it has no `user_id` (an exception to the rule above).
+- `ticker` TEXT PRIMARY KEY
+- `price` REAL
+- `updated_at` TEXT (ISO timestamp)
+- Upserted from the price cache for all tracked tickers by the 30-second snapshot task and once on shutdown. Read on startup and passed to `source.start(tickers, initial_prices=...)`.
+
 **chat_messages** — Conversation history with LLM
 - `id` TEXT PRIMARY KEY (UUID)
 - `user_id` TEXT (default: `"default"`)
@@ -306,11 +328,11 @@ All timestamps are stored as UTC ISO-8601 strings (e.g. `2026-12-05T14:30:00.123
 ### Startup and Shutdown Order (FastAPI lifespan)
 
 1. Initialize the database (create tables, seed if needed); delete snapshots older than 7 days.
-2. Read the tracked tickers (watchlist ∪ open positions) and `await source.start(tickers)` — for Massive this includes the first poll.
+2. Read the tracked tickers (watchlist ∪ open positions) and `last_prices`, then `await source.start(tickers, initial_prices=last_prices)` — for Massive this includes the first poll (paid) or the closes fetch (free).
 3. Record the startup portfolio snapshot (after step 2, so positions are valued at cached prices, not `avg_cost`).
 4. Start the 30-second snapshot task.
 
-On shutdown: cancel the snapshot task, then `await source.stop()`.
+On shutdown: cancel the snapshot task, write `last_prices` from the price cache, then `await source.stop()`.
 
 ### Default Seed Data
 
@@ -450,7 +472,7 @@ A position with no cached price uses `avg_cost` as its `current_price` (P&L 0) s
 
 `GET /api/chat` is not required; the frontend starts with an empty chat panel on page load (history lives in the DB for LLM context only).
 
-**`GET /api/health`** — `{"status": "ok", "market_data": "simulator" | "massive"}`.
+**`GET /api/health`** — `{"status": "ok", "market_data": "simulator" | "massive" | "massive_eod"}` (`massive_eod` = Massive free plan: real closes, simulated movement).
 
 ---
 
@@ -558,7 +580,7 @@ The frontend is a single-page application with a dense, terminal-inspired layout
 - **Positions table** — tabular view of all positions: ticker, quantity, avg cost, current price, unrealized P&L, % change
 - **Trade bar** — simple input area: ticker field, quantity field, buy button, sell button. Market orders, instant fill.
 - **AI chat panel** — docked/collapsible sidebar. Message input, scrolling conversation history, loading indicator while waiting for LLM response. Trade executions and watchlist changes shown inline as confirmations.
-- **Header** — portfolio total value (updating live), connection status indicator, cash balance. The live total is computed on the frontend as `cash_balance + Σ(quantity × latest SSE price)` using positions from `GET /api/portfolio`; the frontend re-fetches `/api/portfolio` after every trade or chat response that executed actions.
+- **Header** — portfolio total value (updating live), connection status indicator, cash balance, and a small data-source label from `GET /api/health` (e.g. "Simulated", "Live", or "Simulated from last close" for `massive_eod`). The live total is computed on the frontend as `cash_balance + Σ(quantity × latest SSE price)` using positions from `GET /api/portfolio`; the frontend re-fetches `/api/portfolio` after every trade or chat response that executed actions.
 
 ### Technical Notes
 
