@@ -6,6 +6,7 @@ from unittest.mock import patch
 from app.market.cache import PriceCache
 from app.market.factory import create_market_data_source
 from app.market.massive_client import MassiveDataSource
+from app.market.massive_eod import MassiveEodDataSource
 from app.market.simulator import SimulatorDataSource
 
 
@@ -43,16 +44,39 @@ class TestFactory:
         """Test that Massive client is created when MASSIVE_API_KEY is set."""
         cache = PriceCache()
 
-        with patch.dict(os.environ, {"MASSIVE_API_KEY": "test-key"}, clear=True):
+        with patch.dict(
+            os.environ, {"MASSIVE_API_KEY": "test-key", "MASSIVE_PLAN": "paid"}, clear=True
+        ):
             source = create_market_data_source(cache)
 
         assert isinstance(source, MassiveDataSource)
+
+    def test_free_plan_is_default(self):
+        """Without MASSIVE_PLAN, a key selects the free-plan end-of-day source."""
+        cache = PriceCache()
+
+        with patch.dict(os.environ, {"MASSIVE_API_KEY": "test-key"}, clear=True):
+            source = create_market_data_source(cache)
+
+        assert isinstance(source, MassiveEodDataSource)
+
+    def test_unknown_plan_falls_back_to_free(self):
+        cache = PriceCache()
+
+        with patch.dict(
+            os.environ, {"MASSIVE_API_KEY": "test-key", "MASSIVE_PLAN": "gold"}, clear=True
+        ):
+            source = create_market_data_source(cache)
+
+        assert isinstance(source, MassiveEodDataSource)
 
     def test_massive_receives_api_key(self):
         """Test that Massive client receives the API key."""
         cache = PriceCache()
 
-        with patch.dict(os.environ, {"MASSIVE_API_KEY": "test-key-123"}, clear=True):
+        with patch.dict(
+            os.environ, {"MASSIVE_API_KEY": "test-key-123", "MASSIVE_PLAN": "PAID"}, clear=True
+        ):
             source = create_market_data_source(cache)
 
         assert isinstance(source, MassiveDataSource)
@@ -72,7 +96,9 @@ class TestFactory:
         """Test that Massive client receives the cache reference."""
         cache = PriceCache()
 
-        with patch.dict(os.environ, {"MASSIVE_API_KEY": "test-key"}, clear=True):
+        with patch.dict(
+            os.environ, {"MASSIVE_API_KEY": "test-key", "MASSIVE_PLAN": "paid"}, clear=True
+        ):
             source = create_market_data_source(cache)
 
         assert isinstance(source, MassiveDataSource)

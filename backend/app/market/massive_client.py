@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Mapping
 
 from massive import RESTClient
 from massive.rest.models import SnapshotMarketType
@@ -38,7 +39,10 @@ class MassiveDataSource(MarketDataSource):
         self._task: asyncio.Task | None = None
         self._client: RESTClient | None = None
 
-    async def start(self, tickers: list[str]) -> None:
+    async def start(
+        self, tickers: list[str], initial_prices: Mapping[str, float] | None = None
+    ) -> None:
+        # Live prices come from the API; initial_prices is not needed.
         self._client = RESTClient(api_key=self._api_key)
         self._tickers = list(tickers)
 
