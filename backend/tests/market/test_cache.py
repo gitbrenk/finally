@@ -48,6 +48,14 @@ class TestPriceCache:
         """Test removing a ticker that doesn't exist."""
         cache = PriceCache()
         cache.remove("AAPL")  # Should not raise
+        assert cache.version == 0  # nothing changed
+
+    def test_remove_bumps_version(self):
+        cache = PriceCache()
+        cache.update("AAPL", 190.00)
+        before = cache.version
+        cache.remove("AAPL")
+        assert cache.version == before + 1
 
     def test_get_all(self):
         """Test getting all prices."""

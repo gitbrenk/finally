@@ -12,15 +12,16 @@ This is the capstone project for an agentic AI coding course. It is built entire
 
 | Component | Status | Reference |
 |---|---|---|
-| Market data (simulator, Massive client, price cache, SSE endpoint) | ✅ Complete — 116 tests passing (incl. session open price, price continuity, Massive free plan) | `planning/MARKET_DATA_SUMMARY.md` |
+| Market data (simulator, Massive client, price cache, SSE endpoint) | ✅ Complete — 122 tests passing (incl. session open price, price continuity, Massive free plan) | `planning/MARKET_DATA_SUMMARY.md` |
 | Massive timestamp fix (client read a non-existent `last_trade.timestamp`, so Massive mode never priced anything) | ✅ Fixed (PR #3) | §6 |
-| Price continuity across restarts (`start(tickers, initial_prices)`) and Massive free-plan source (`MassiveEodDataSource`, `MASSIVE_PLAN`) | ✅ Market data side done (PR #6); the `last_prices` table and wiring are ⏳ to do — Backend agent | §6, §7 |
-| Market data follow-ups: factory reads `MASSIVE_API_KEY`, `MASSIVE_PLAN` and `MASSIVE_POLL_INTERVAL` from settings (not `os.environ`); `PriceCache.remove()` bumps `version`; SSE sends `{}` when nothing is tracked | ⏳ To do — Backend agent | §5, §6 |
-| Tracked-ticker union (watchlist + open positions) | ⏳ To do — Backend agent, when wiring the watchlist/portfolio to the data source | §6 |
-| Database, portfolio, watchlist, chat APIs | ⏳ To do — Backend agent | §7–§9 |
+| Price continuity across restarts (`start(tickers, initial_prices)`) and Massive free-plan source (`MassiveEodDataSource`, `MASSIVE_PLAN`) | ✅ Done (PR #6; `last_prices` table and wiring in `feat/backend-core`) | §6, §7 |
+| Market data follow-ups: factory reads `MASSIVE_API_KEY`, `MASSIVE_PLAN` and `MASSIVE_POLL_INTERVAL` from settings (not `os.environ`); `PriceCache.remove()` bumps `version`; SSE sends `{}` when nothing is tracked | ✅ Done (`feat/backend-core`) | §5, §6 |
+| Tracked-ticker union (watchlist + open positions) | ✅ Done (`feat/backend-core`) | §6 |
+| Settings, database, portfolio, watchlist and health APIs, lifespan, static serving | ✅ Done (`feat/backend-core`) — 161 backend tests | §5, §7, §8 |
+| Chat API (LLM + mock mode) | ⏳ To do — Backend agent | §9 |
 | Frontend | ⏳ To do — Frontend agent | §10 |
 | Docker, scripts | ⏳ To do | §11 |
-| Repo hygiene: `.gitignore` (`lib/` → `/lib/`; add `db/*.db`, `node_modules/`, `.next/`, `out/`), `db/.gitkeep`, `.env.example` | ⏳ To do — first agent to touch the repo root | §4, §5 |
+| Repo hygiene: `.gitignore` (`lib/` → `/lib/`; add `db/*.db`, `node_modules/`, `.next/`, `out/`), `db/.gitkeep`, `.env.example` | ✅ Done (`feat/backend-core`) | §4, §5 |
 | E2E tests | ⏳ To do | §12 |
 
 Sections §6 and §8 are the **contract** between the frontend and backend agents. If an implementation needs to deviate from a documented payload, update this document first.
@@ -105,7 +106,7 @@ The user runs a single Docker command (or a provided start script). A browser op
 finally/
 ├── frontend/                 # Next.js TypeScript project (static export)
 ├── backend/                  # FastAPI uv project (Python)
-│   └── db/                   # Schema definitions, seed data, migration logic
+│   └── app/db/               # Schema definitions, seed data, migration logic
 ├── planning/                 # Project-wide documentation for agents
 │   ├── PLAN.md               # This document
 │   └── ...                   # Additional agent reference docs
@@ -127,7 +128,7 @@ finally/
 
 - **`frontend/`** is a self-contained Next.js project. It knows nothing about Python. It talks to the backend via `/api/*` endpoints and `/api/stream/*` SSE endpoints. Internal structure is up to the Frontend Engineer agent.
 - **`backend/`** is a self-contained uv project with its own `pyproject.toml`. It owns all server logic including database initialization, schema, seed data, API routes, SSE streaming, market data, and LLM integration. Internal structure is up to the Backend/Market Data agents.
-- **`backend/db/`** contains schema SQL definitions and seed logic. The backend initializes the database at application startup (FastAPI lifespan) — creating tables and seeding default data if the SQLite file doesn't exist or tables are missing.
+- **`backend/app/db/`** contains schema SQL definitions and seed logic. The backend initializes the database at application startup (FastAPI lifespan) — creating tables and seeding default data if the SQLite file doesn't exist or tables are missing.
 - **`db/`** at the top level is the runtime volume mount point. The SQLite file (`db/finally.db`) is created here by the backend and persists across container restarts via Docker volume. The path is configurable via `DB_PATH` (see §5) so local `uv run` from `backend/` and the container resolve the same file.
 - **`planning/`** contains project-wide documentation, including this plan. All agents reference files here as the shared contract.
 - **`test/`** contains Playwright E2E tests and supporting infrastructure (e.g., `docker-compose.test.yml`). Unit tests live within `frontend/` and `backend/` respectively, following each framework's conventions.

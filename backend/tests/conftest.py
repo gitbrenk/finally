@@ -9,3 +9,31 @@ def event_loop_policy():
     import asyncio
 
     return asyncio.DefaultEventLoopPolicy()
+
+
+@pytest.fixture
+def settings(tmp_path):
+    """Isolated settings: temp database, simulator, mock LLM, no .env."""
+    from app.config import Settings
+
+    return Settings(_env_file=None, db_path=str(tmp_path / "test.db"), llm_mock=True)
+
+
+@pytest.fixture
+def client(settings):
+    """TestClient with the full lifespan (database + simulator) running."""
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    with TestClient(create_app(settings, static_dir=None)) as c:
+        yield c
+
+
+@pytest.fixture
+def db(tmp_path):
+    from app.db import Database
+
+    database = Database(tmp_path / "svc.db")
+    database.initialize()
+    return database
