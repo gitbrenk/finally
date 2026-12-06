@@ -76,12 +76,10 @@ async def _generate_events(
             current_version = price_cache.version
             if current_version != last_version:
                 last_version = current_version
-                prices = price_cache.get_all()
-
-                if prices:
-                    data = {ticker: update.to_dict() for ticker, update in prices.items()}
-                    payload = json.dumps(data)
-                    yield f"data: {payload}\n\n"
+                # Each event is the complete state (the client replaces, not
+                # merges), so an empty cache is sent as {}.
+                data = {t: update.to_dict() for t, update in price_cache.get_all().items()}
+                yield f"data: {json.dumps(data)}\n\n"
 
             await asyncio.sleep(interval)
     except asyncio.CancelledError:

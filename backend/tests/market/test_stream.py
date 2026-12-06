@@ -82,9 +82,19 @@ class TestGenerateEvents:
         assert aapl["session_change_percent"] == 2.0
         assert aapl["direction"] == "up"
 
-    async def test_empty_cache_sends_no_data(self):
+    async def test_empty_cache_sends_empty_object_once(self):
         events = await _collect(PriceCache(), FakeRequest(disconnect_after=5))
-        assert events == ["retry: 1000\n\n"]
+        assert events == ["retry: 1000\n\n", "data: {}\n\n"]
+
+    async def test_removal_sends_event_without_ticker(self):
+        cache = PriceCache()
+        cache.update("AAPL", 190.0)
+        gen = _generate_events(cache, FakeRequest(), interval=0)
+        await anext(gen)  # retry
+        assert "AAPL" in _parse(await anext(gen))
+        cache.remove("AAPL")
+        assert _parse(await asyncio.wait_for(anext(gen), timeout=1)) == {}
+        await gen.aclose()
 
     async def test_unchanged_cache_is_not_resent(self):
         cache = PriceCache()
@@ -109,9 +119,10 @@ class TestGenerateEvents:
         cache = PriceCache()
         gen = _generate_events(cache, FakeRequest(), interval=0)
         await anext(gen)  # retry
+        assert _parse(await anext(gen)) == {}  # nothing tracked yet
         pending = asyncio.ensure_future(anext(gen))
         await asyncio.sleep(0.01)
-        assert not pending.done()  # nothing to send yet
+        assert not pending.done()  # unchanged: nothing resent
         cache.update("AAPL", 190.0)
         event = await asyncio.wait_for(pending, timeout=1)
         assert "AAPL" in _parse(event)

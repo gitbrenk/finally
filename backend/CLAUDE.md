@@ -23,7 +23,18 @@ from app.market import PriceCache, PriceUpdate, MarketDataSource, create_market_
 
 - **`MarketDataSource`** — Abstract interface implemented by `SimulatorDataSource`, `MassiveDataSource` (paid plan, live snapshots) and `MassiveEodDataSource` (free plan: real end-of-day closes moved by the simulator). Lifecycle: `start(tickers, initial_prices=None)` -> `add_ticker()` / `remove_ticker()` -> `stop()`. Pass the last persisted prices as `initial_prices` so simulated prices carry on after a restart; the paid Massive source ignores them.
 
-- **`create_market_data_source(cache)`** — Factory. No `MASSIVE_API_KEY` → `SimulatorDataSource`; key with `MASSIVE_PLAN=paid` → `MassiveDataSource`; key otherwise (free plan, the default) → `MassiveEodDataSource`.
+- **`create_market_data_source(cache, api_key, plan, poll_interval)`** — Factory; config is passed in from settings, never read from `os.environ`. No key → `SimulatorDataSource`; key with plan `paid` → `MassiveDataSource`; key otherwise (free plan, the default) → `MassiveEodDataSource`. `market_data_mode(api_key, plan)` gives the matching `/api/health` label.
+
+## App Layout
+
+- `app/config.py` — `get_settings()` (pydantic-settings): the only config reader; `.env` resolved from the project root.
+- `app/db/` — `schema.sql` and `Database` (stdlib sqlite3; each `connect()` block is one transaction). `initialize()` creates tables, seeds a fresh DB and prunes snapshots older than 7 days.
+- `app/services/` — business logic: `portfolio` (trades, valuation, snapshots, history), `watchlist`, `market` (ticker validation, tracked-ticker union, `sync_tracking`, `last_prices`).
+- `app/errors.py` — `AppError(code, message)`; handlers return `{"error": {"code", "message"}}` (validation errors → `400 invalid_request`).
+- `app/api/` — thin routers; shared state via `get_state(request)`.
+- `app/main.py` — `create_app(settings)` with the §7 lifespan order; serves `backend/static/` (the frontend export) if present.
+
+Run locally: `uv run uvicorn app.main:app --reload` (port 8000).
 
 ## Running Tests
 
