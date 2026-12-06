@@ -31,61 +31,57 @@
 
   <!-- Title and legend -->
   <text class="h1" x="40" y="54">FinAlly: how the pieces fit</text>
-  <text class="sub" x="40" y="82">One container, one port. Live prices flow up from a market data source; trades and chat flow through FastAPI into SQLite.</text>
+  <text class="sub" x="40" y="82">One Docker container, one port. Live prices flow up from a market data source; trades and chat flow through FastAPI into SQLite.</text>
 
-  <g transform="translate(990 34)">
-    <rect x="0" y="0" width="36" height="16" rx="4" class="box sg" fill="#161b22"/>
-    <text x="46" y="13" class="note">built</text>
-    <rect x="100" y="0" width="36" height="16" rx="4" class="box sg d" fill="#161b22"/>
-    <text x="146" y="13" class="note">still to build</text>
-    <line x1="270" y1="8" x2="306" y2="8" class="arrow ay"/><text x="316" y="13" class="note">live prices</text>
-    <line x1="400" y1="8" x2="436" y2="8" class="arrow ab"/><text x="446" y="13" class="note">REST and database</text>
-    <line x1="0" y1="38" x2="36" y2="38" class="arrow ap"/><text x="46" y="43" class="note">AI chat</text>
-    <circle cx="116" cy="38" r="4.5" class="y"/><circle cx="130" cy="38" r="4.5" class="b"/><circle cx="144" cy="38" r="4.5" class="p"/>
-    <text x="156" y="43" class="note">dot on a screen panel = the feed it listens to</text>
+  <g transform="translate(1110 34)">
+    <line x1="0" y1="8" x2="36" y2="8" class="arrow ay"/><text x="46" y="13" class="note">live prices</text>
+    <line x1="130" y1="8" x2="166" y2="8" class="arrow ab"/><text x="176" y="13" class="note">REST and database</text>
+    <line x1="320" y1="8" x2="356" y2="8" class="arrow ap"/><text x="366" y="13" class="note">AI chat</text>
+    <circle cx="4" cy="38" r="4.5" class="y"/><circle cx="18" cy="38" r="4.5" class="b"/><circle cx="32" cy="38" r="4.5" class="p"/>
+    <text x="46" y="43" class="note">dot on a screen panel = the feed it listens to</text>
   </g>
 
   <!-- ============ Tier 1: Browser ============ -->
   <rect class="tier" x="40" y="110" width="1520" height="200" rx="12"/>
-  <text class="tier-label" x="60" y="138">Browser: Next.js static export, same origin as the API</text>
+  <text class="tier-label" x="60" y="138">Browser: Next.js 16 static export (React 19, TypeScript, Tailwind CSS), same origin as the API</text>
 
   <g>
     <!-- tile 1 -->
-    <rect class="box sg d" x="60" y="156" width="172" height="130" rx="8"/>
+    <rect class="box sg" x="60" y="156" width="172" height="130" rx="8"/>
     <circle cx="74" cy="180" r="4.5" class="y"/><text class="title" x="86" y="185">Header</text>
     <text class="small" x="74" y="210"><tspan x="74">Live total value, cash,</tspan><tspan x="74" dy="17">connection dot (green,</tspan><tspan x="74" dy="17">yellow, red), data-source</tspan><tspan x="74" dy="17">label</tspan></text>
     <!-- tile 2 -->
-    <rect class="box sg d" x="244" y="156" width="172" height="130" rx="8"/>
+    <rect class="box sg" x="244" y="156" width="172" height="130" rx="8"/>
     <circle cx="258" cy="180" r="4.5" class="y"/><text class="title" x="270" y="185">Watchlist</text>
     <text class="small" x="258" y="210"><tspan x="258">Price flashes green or red,</tspan><tspan x="258" dy="17">daily change %, sparkline</tspan><tspan x="258" dy="17">built from the stream</tspan></text>
     <!-- tile 3 -->
-    <rect class="box sg d" x="428" y="156" width="172" height="130" rx="8"/>
+    <rect class="box sg" x="428" y="156" width="172" height="130" rx="8"/>
     <circle cx="442" cy="180" r="4.5" class="y"/><text class="title" x="454" y="185">Main chart</text>
     <text class="small" x="442" y="210"><tspan x="442">Selected ticker, last 1,000</tspan><tspan x="442" dy="17">points kept in the browser</tspan><tspan x="442" dy="17">(Lightweight Charts)</tspan></text>
     <!-- tile 4 -->
-    <rect class="box sg d" x="612" y="156" width="172" height="130" rx="8"/>
+    <rect class="box sg" x="612" y="156" width="172" height="130" rx="8"/>
     <circle cx="626" cy="180" r="4.5" class="b"/><text class="title" x="638" y="185">Heatmap</text>
     <text class="small" x="626" y="210"><tspan x="626">Treemap of positions:</tspan><tspan x="626" dy="17">size = portfolio weight,</tspan><tspan x="626" dy="17">color = profit or loss</tspan></text>
     <!-- tile 5 -->
-    <rect class="box sg d" x="796" y="156" width="172" height="130" rx="8"/>
+    <rect class="box sg" x="796" y="156" width="172" height="130" rx="8"/>
     <circle cx="810" cy="180" r="4.5" class="b"/><text class="title" x="822" y="185">P&amp;L chart</text>
     <text class="small" x="810" y="210"><tspan x="810">Total portfolio value over</tspan><tspan x="810" dy="17">time, from the saved</tspan><tspan x="810" dy="17">snapshots</tspan></text>
     <!-- tile 6 -->
-    <rect class="box sg d" x="980" y="156" width="172" height="130" rx="8"/>
+    <rect class="box sg" x="980" y="156" width="172" height="130" rx="8"/>
     <circle cx="994" cy="180" r="4.5" class="b"/><text class="title" x="1006" y="185">Positions table</text>
     <text class="small" x="994" y="210"><tspan x="994">Quantity, average cost,</tspan><tspan x="994" dy="17">price, unrealized P&amp;L,</tspan><tspan x="994" dy="17">% change</tspan></text>
     <!-- tile 7 -->
-    <rect class="box sg d" x="1164" y="156" width="172" height="130" rx="8"/>
+    <rect class="box sg" x="1164" y="156" width="172" height="130" rx="8"/>
     <circle cx="1178" cy="180" r="4.5" class="b"/><text class="title" x="1190" y="185">Trade bar</text>
     <text class="small" x="1178" y="210"><tspan x="1178">Ticker, quantity, Buy and</tspan><tspan x="1178" dy="17">Sell. Market orders only,</tspan><tspan x="1178" dy="17">filled instantly</tspan></text>
     <!-- tile 8 -->
-    <rect class="box sp d" x="1348" y="156" width="172" height="130" rx="8"/>
+    <rect class="box sp" x="1348" y="156" width="172" height="130" rx="8"/>
     <circle cx="1362" cy="180" r="4.5" class="p"/><text class="title" x="1374" y="185">AI chat panel</text>
     <text class="small" x="1362" y="210"><tspan x="1362">Docked sidebar. Trades and</tspan><tspan x="1362" dy="17">watchlist changes show up</tspan><tspan x="1362" dy="17">as inline confirmations</tspan></text>
   </g>
 
   <!-- connectors browser <-> backend -->
-  <line class="arrow ab d" x1="185" y1="426" x2="185" y2="312" marker-start="url(#mb)" marker-end="url(#mb)"/>
+  <line class="arrow ab" x1="185" y1="426" x2="185" y2="312" marker-start="url(#mb)" marker-end="url(#mb)"/>
   <text class="note" x="197" y="352">fetch /api/* as JSON</text>
   <text class="small" x="197" y="368">re-fetched after every trade</text>
 
@@ -93,51 +89,51 @@
   <text class="note" x="574" y="346">Server-Sent Events: the full price map on every change</text>
   <text class="small" x="574" y="362">browser opens one EventSource and replaces its price map each time</text>
 
-  <line class="arrow ag d" x1="1434" y1="426" x2="1434" y2="290" marker-end="url(#mg)"/>
+  <line class="arrow ag" x1="1434" y1="426" x2="1434" y2="290" marker-end="url(#mg)"/>
   <text class="note" x="1448" y="352">serves the app</text>
 
   <!-- ============ Tier 2: FastAPI ============ -->
   <rect class="tier" x="40" y="380" width="1520" height="270" rx="12"/>
-  <text class="tier-label" x="60" y="408">FastAPI on port 8000, wired up in the lifespan handler</text>
+  <text class="tier-label" x="60" y="408">Docker container: FastAPI (Python 3.12, uv) on port 8000, wired up in the lifespan handler</text>
 
   <!-- REST routers -->
-  <rect class="box sb d" x="60" y="426" width="250" height="200" rx="8"/>
+  <rect class="box sb" x="60" y="426" width="250" height="200" rx="8"/>
   <text class="title" x="76" y="454">REST routers</text>
   <text class="note" x="76" y="482"><tspan x="76">POST /api/portfolio/trade</tspan><tspan x="76" dy="24">GET /api/portfolio</tspan><tspan x="76" dy="24">GET /api/portfolio/history</tspan><tspan x="76" dy="24">GET POST DELETE /api/watchlist</tspan><tspan x="76" dy="24">POST /api/chat</tspan><tspan x="76" dy="24">GET /api/health</tspan></text>
 
   <!-- SSE router -->
   <rect class="box sy" x="340" y="426" width="300" height="200" rx="8"/>
   <text class="title" x="356" y="454">SSE router</text>
-  <text class="small" x="356" y="476">built</text>
+  <text class="small" x="356" y="476">EventSource on the browser side</text>
   <text class="note" x="356" y="506"><tspan x="356">GET /api/stream/prices</tspan><tspan x="356" dy="24" class="muted">First message: retry: 1000</tspan><tspan x="356" dy="24" class="muted">Checks the cache every 500 ms</tspan><tspan x="356" dy="24" class="muted">Sends only when the cache</tspan><tspan x="356" dy="18" class="muted">version has changed</tspan></text>
 
   <!-- Services -->
-  <rect class="box sb d" x="670" y="426" width="560" height="200" rx="8"/>
+  <rect class="box sb" x="670" y="426" width="560" height="200" rx="8"/>
   <text class="title" x="686" y="454">Services: business logic, kept out of the route handlers</text>
 
-  <rect class="box sb d" x="686" y="468" width="170" height="146" rx="6"/>
+  <rect class="box sb" x="686" y="468" width="170" height="146" rx="6"/>
   <text class="title" x="698" y="490">Trade</text>
   <text class="small" x="698" y="512"><tspan x="698">Validate ticker, quantity,</tspan><tspan x="698" dy="17">cash or shares held</tspan><tspan x="698" dy="17">Fill at the cached price</tspan><tspan x="698" dy="17">One transaction, then</tspan><tspan x="698" dy="17">a portfolio snapshot</tspan></text>
 
-  <rect class="box sp d" x="870" y="468" width="170" height="146" rx="6"/>
+  <rect class="box sp" x="870" y="468" width="170" height="146" rx="6"/>
   <text class="title" x="882" y="490">Chat</text>
   <text class="small" x="882" y="512"><tspan x="882">Prompt = portfolio context</tspan><tspan x="882" dy="17">+ last 20 messages</tspan><tspan x="882" dy="17">Structured JSON reply</tspan><tspan x="882" dy="17">Watchlist changes run</tspan><tspan x="882" dy="17">first, then each trade</tspan></text>
 
-  <rect class="box sb d" x="1054" y="468" width="160" height="146" rx="6"/>
+  <rect class="box sb" x="1054" y="468" width="160" height="146" rx="6"/>
   <text class="title" x="1066" y="490">Snapshot task</text>
   <text class="small" x="1066" y="512"><tspan x="1066">Every 30 s, saves total</tspan><tspan x="1066" dy="17">portfolio value and the</tspan><tspan x="1066" dy="17">last price per ticker</tspan><tspan x="1066" dy="17">Also at startup and</tspan><tspan x="1066" dy="17">after every trade</tspan></text>
 
   <!-- Static files -->
-  <rect class="box sg d" x="1260" y="426" width="280" height="200" rx="8"/>
+  <rect class="box sg" x="1260" y="426" width="280" height="200" rx="8"/>
   <text class="title" x="1276" y="454">Static files</text>
-  <text class="note muted" x="1276" y="482"><tspan x="1276">Mounted after /api/*, so</tspan><tspan x="1276" dy="20">the API is never shadowed</tspan><tspan x="1276" dy="28">Serves the Next.js export</tspan><tspan x="1276" dy="20">with index.html at /</tspan></text>
+  <text class="note muted" x="1276" y="482"><tspan x="1276">Mounted after /api/*, so</tspan><tspan x="1276" dy="20">the API is never shadowed</tspan><tspan x="1276" dy="28">Serves the Next.js export from</tspan><tspan x="1276" dy="20">backend/static, index.html at /</tspan></text>
 
   <!-- ============ Tier 3 ============ -->
 
   <!-- Market data group -->
   <rect class="tier" x="40" y="690" width="640" height="320" rx="12"/>
   <text class="tier-label" x="60" y="716">Market data: backend/app/market/</text>
-  <text class="small" x="60" y="736"><tspan x="60">Built, 116 tests passing. Three sources share one</tspan><tspan x="60" dy="15">MarketDataSource interface; a factory picks one.</tspan></text>
+  <text class="small" x="60" y="736"><tspan x="60">Three sources share one MarketDataSource</tspan><tspan x="60" dy="15">interface; a factory picks one from the settings.</tspan></text>
 
   <rect class="box sy" x="60" y="772" width="250" height="68" rx="8"/>
   <text class="title" x="74" y="795">SimulatorDataSource</text>
@@ -167,32 +163,32 @@
   <line class="arrow ay" x1="560" y1="772" x2="560" y2="628" marker-end="url(#my)"/>
   <!-- cache -> services (price for fills and valuation) -->
   <path class="arrow ay" d="M662 900 H740 V628" marker-end="url(#my)"/>
-  <text class="small" x="730" y="676" text-anchor="end">trades and chat read prices here</text>
+  <text class="small" x="572" y="672"><tspan x="572">trades and chat</tspan><tspan x="572" dy="14">read prices here</tspan></text>
 
   <!-- SQLite -->
-  <rect class="box sb d" x="800" y="690" width="330" height="320" rx="10"/>
+  <rect class="box sb" x="800" y="690" width="330" height="320" rx="10"/>
   <text class="big b" x="820" y="724">SQLite</text>
-  <text class="small" x="820" y="744">db/finally.db, created and seeded at startup if missing</text>
-  <text class="note" x="820" y="780">
+  <text class="small" x="820" y="744"><tspan x="820">Created and seeded at startup if missing. In Docker:</tspan><tspan x="820" dy="15">/app/db/finally.db on the finally-data volume</tspan></text>
+  <text class="note" x="820" y="792">
     <tspan x="820" font-weight="700">users_profile</tspan><tspan class="muted"> cash, starts at $10,000</tspan>
-    <tspan x="820" dy="30" font-weight="700">watchlist</tspan><tspan class="muted"> 10 default tickers</tspan>
-    <tspan x="820" dy="30" font-weight="700">positions</tspan><tspan class="muted"> quantity and average cost</tspan>
-    <tspan x="820" dy="30" font-weight="700">trades</tspan><tspan class="muted"> append-only log</tspan>
-    <tspan x="820" dy="30" font-weight="700">portfolio_snapshots</tspan><tspan class="muted"> P&amp;L chart</tspan>
-    <tspan x="820" dy="30" font-weight="700">last_prices</tspan><tspan class="muted"> carry prices across restarts</tspan>
-    <tspan x="820" dy="30" font-weight="700">chat_messages</tspan><tspan class="muted"> LLM context and actions</tspan>
+    <tspan x="820" dy="28" font-weight="700">watchlist</tspan><tspan class="muted"> 10 default tickers</tspan>
+    <tspan x="820" dy="28" font-weight="700">positions</tspan><tspan class="muted"> quantity and average cost</tspan>
+    <tspan x="820" dy="28" font-weight="700">trades</tspan><tspan class="muted"> append-only log</tspan>
+    <tspan x="820" dy="28" font-weight="700">portfolio_snapshots</tspan><tspan class="muted"> P&amp;L chart</tspan>
+    <tspan x="820" dy="28" font-weight="700">last_prices</tspan><tspan class="muted"> carry prices across restarts</tspan>
+    <tspan x="820" dy="28" font-weight="700">chat_messages</tspan><tspan class="muted"> LLM context and actions</tspan>
   </text>
   <text class="small" x="820" y="996">Every row carries user_id = "default"</text>
 
-  <line class="arrow ab d" x1="900" y1="628" x2="900" y2="688" marker-start="url(#mb)" marker-end="url(#mb)"/>
-  <text class="small" x="912" y="682">reads and writes</text>
+  <line class="arrow ab" x1="900" y1="628" x2="900" y2="688" marker-start="url(#mb)" marker-end="url(#mb)"/>
+  <text class="small" x="888" y="672" text-anchor="end">reads and writes</text>
 
   <!-- OpenRouter -->
-  <rect class="box sp d" x="1170" y="690" width="390" height="140" rx="10"/>
+  <rect class="box sp" x="1170" y="690" width="390" height="140" rx="10"/>
   <text class="big p" x="1190" y="724">OpenRouter, served by Cerebras</text>
   <text class="note muted" x="1190" y="752"><tspan x="1190">Model: openrouter/openai/gpt-oss-120b</tspan><tspan x="1190" dy="21">Called with await litellm.acompletion,</tspan><tspan x="1190" dy="21">30 s timeout, structured output</tspan><tspan x="1190" dy="21">LLM_MOCK=true skips the call entirely</tspan></text>
 
-  <path class="arrow ap d" d="M960 614 V664 H1300 V688" marker-start="url(#mp)" marker-end="url(#mp)"/>
+  <path class="arrow ap" d="M960 614 V664 H1300 V688" marker-start="url(#mp)" marker-end="url(#mp)"/>
   <text class="small" x="1010" y="658">prompt out, structured JSON back</text>
 
   <!-- Massive -->
@@ -207,12 +203,12 @@
   <text class="tier-label" x="40" y="1092">One trade, end to end</text>
 
   <g>
-    <rect class="box sb d" x="40" y="1108" width="280" height="84" rx="8"/>
+    <rect class="box sb" x="40" y="1108" width="280" height="84" rx="8"/>
     <circle cx="64" cy="1134" r="12" class="b"/><text class="num" x="64" y="1139">1</text>
     <text class="title" x="86" y="1139">Order arrives</text>
     <text class="small" x="58" y="1163"><tspan x="58">You press Buy, or the AI returns a trade.</tspan><tspan x="58" dy="16">POST /api/portfolio/trade or /api/chat</tspan></text>
 
-    <rect class="box sb d" x="350" y="1108" width="280" height="84" rx="8"/>
+    <rect class="box sb" x="350" y="1108" width="280" height="84" rx="8"/>
     <circle cx="374" cy="1134" r="12" class="b"/><text class="num" x="374" y="1139">2</text>
     <text class="title" x="396" y="1139">Validate</text>
     <text class="small" x="368" y="1163"><tspan x="368">Ticker format, quantity above zero, side.</tspan><tspan x="368" dy="16">Failures return a coded error, e.g. no_price</tspan></text>
@@ -222,12 +218,12 @@
     <text class="title" x="706" y="1139">Fill at the cached price</text>
     <text class="small" x="678" y="1163"><tspan x="678">Buys need cash, sells need shares held.</tspan><tspan x="678" dy="16">No cached price means no trade.</tspan></text>
 
-    <rect class="box sb d" x="970" y="1108" width="280" height="84" rx="8"/>
+    <rect class="box sb" x="970" y="1108" width="280" height="84" rx="8"/>
     <circle cx="994" cy="1134" r="12" class="b"/><text class="num" x="994" y="1139">4</text>
     <text class="title" x="1016" y="1139">Commit in one transaction</text>
     <text class="small" x="988" y="1163"><tspan x="988">Cash, position and trade log change</tspan><tspan x="988" dy="16">together or not at all.</tspan></text>
 
-    <rect class="box sb d" x="1280" y="1108" width="280" height="84" rx="8"/>
+    <rect class="box sb" x="1280" y="1108" width="280" height="84" rx="8"/>
     <circle cx="1304" cy="1134" r="12" class="b"/><text class="num" x="1304" y="1139">5</text>
     <text class="title" x="1326" y="1139">Snapshot and refresh</text>
     <text class="small" x="1298" y="1163"><tspan x="1298">A portfolio snapshot is saved; the UI</tspan><tspan x="1298" dy="16">re-fetches /api/portfolio.</tspan></text>

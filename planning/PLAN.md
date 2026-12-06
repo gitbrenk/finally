@@ -99,8 +99,12 @@ The user runs a single Docker command (or a provided start script). A browser op
 | Market orders only | Eliminates order book, limit order logic, partial fills — dramatically simpler portfolio math |
 
 ---
+
 ### Explain Software Stack Choices
-Write a document explaning the software design and architecture choices of this project along with a graphic that shows the entire software stack with its project components. Whenever changes to the software stack is made, update the document and the graphic.
+
+Write a document explaining the software design and architecture choices of this project along with a graphic that shows the entire software stack with its project components. Whenever changes to the software stack are made, update the document and the graphic.
+
+Done: [`planning/ARCHITECTURE.md`](ARCHITECTURE.md) with the diagram [`planning/architecture.svg`](architecture.svg).
 
 ## 4. Directory Structure
 
