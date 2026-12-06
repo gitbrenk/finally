@@ -25,16 +25,46 @@ Single Docker container serving everything on port 8000:
 
 ## Quick Start
 
-```bash
-# Clone and configure
-cp .env.example .env
-# Add your OPENROUTER_API_KEY to .env
+Requires Docker (Docker Desktop on macOS/Windows).
 
-# Run with Docker
+```bash
+cp .env.example .env        # then add your OPENROUTER_API_KEY
+```
+
+**Windows (PowerShell):**
+
+```powershell
+./scripts/start_windows.ps1          # build if needed, run, open http://localhost:8000
+./scripts/stop_windows.ps1           # stop; your portfolio is kept
+./scripts/start_windows.ps1 -Build   # rebuild after pulling changes
+```
+
+**macOS/Linux:**
+
+```bash
+./scripts/start_mac.sh               # build if needed, run, open http://localhost:8000
+./scripts/stop_mac.sh                # stop; your portfolio is kept
+./scripts/start_mac.sh --build       # rebuild after pulling changes
+```
+
+Or with Docker directly: `docker compose up --build`, or
+
+```bash
 docker build -t finally .
 docker run -v finally-data:/app/db -p 8000:8000 --env-file .env finally
+```
 
-# Open http://localhost:8000
+Data lives in the `finally-data` Docker volume; `docker volume rm finally-data` resets it.
+
+## Development
+
+```bash
+# backend/
+uv run uvicorn app.main:app --reload     # API on :8000
+uv run --extra dev pytest
+# frontend/
+npm run dev                              # UI on :3000, proxies /api to :8000
+npm test
 ```
 
 ## Environment Variables
@@ -43,7 +73,9 @@ docker run -v finally-data:/app/db -p 8000:8000 --env-file .env finally
 |---|---|---|
 | `OPENROUTER_API_KEY` | Yes | OpenRouter API key for AI chat |
 | `MASSIVE_API_KEY` | No | Massive (Polygon.io) key for real market data; omit to use simulator |
+| `MASSIVE_PLAN` | No | `free` (default: real closes, simulated movement) or `paid` (live snapshots) |
 | `LLM_MOCK` | No | Set `true` for deterministic mock LLM responses (testing) |
+| `DB_PATH` | No | SQLite file; default `db/finally.db` (`/app/db/finally.db` in Docker) |
 
 ## Project Structure
 

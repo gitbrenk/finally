@@ -1,0 +1,19 @@
+# Optional convenience wrapper: `docker compose up --build`.
+# The start/stop scripts in scripts/ do the same with plain `docker run`.
+services:
+  finally:
+    build: .
+    image: finally
+    container_name: finally
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - finally-data:/app/db
+    restart: unless-stopped
+
+volumes:
+  finally-data:
+    name: finally-data
