@@ -29,7 +29,7 @@ from app.market import PriceCache, PriceUpdate, MarketDataSource, create_market_
 
 - `app/config.py` — `get_settings()` (pydantic-settings): the only config reader; `.env` resolved from the project root.
 - `app/db/` — `schema.sql` and `Database` (stdlib sqlite3; each `connect()` block is one transaction). `initialize()` creates tables, seeds a fresh DB and prunes snapshots older than 7 days.
-- `app/services/` — business logic: `portfolio` (trades, valuation, snapshots, history), `watchlist`, `market` (ticker validation, tracked-ticker union, `sync_tracking`, `last_prices`).
+- `app/services/` — business logic: `portfolio` (trades, valuation, snapshots, history), `watchlist`, `market` (ticker validation, tracked-ticker union, `sync_tracking`, `last_prices`), `chat` (structured-output LLM call via LiteLLM → OpenRouter/Cerebras, `LLM_MOCK` rules, auto-execution: watchlist changes first, then each trade independently). The model ID is `settings.llm_model`.
 - `app/errors.py` — `AppError(code, message)`; handlers return `{"error": {"code", "message"}}` (validation errors → `400 invalid_request`).
 - `app/api/` — thin routers; shared state via `get_state(request)`.
 - `app/main.py` — `create_app(settings)` with the §7 lifespan order; serves `backend/static/` (the frontend export) if present.

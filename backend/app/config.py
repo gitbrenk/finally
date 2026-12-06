@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     massive_plan: str = "free"
     massive_poll_interval: float = 15.0
     llm_mock: bool = False
+    llm_model: str = "openrouter/openai/gpt-oss-120b"
     db_path: str = ""
 
     @property

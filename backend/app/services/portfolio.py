@@ -6,9 +6,9 @@ import sqlite3
 
 from app.db import DEFAULT_USER, Database, new_id, now_iso
 from app.errors import AppError
-from app.market import PriceCache
+from app.market import MarketDataSource, PriceCache
 
-from .market import normalize_ticker
+from .market import normalize_ticker, sync_tracking
 
 DUST = 1e-6  # positions smaller than this are deleted after a sell
 MAX_HISTORY_POINTS = 500
@@ -174,4 +174,21 @@ def execute_trade(
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (trade["id"], user_id, ticker, side, quantity, price, now),
         )
+    return trade
+
+
+async def trade_and_record(
+    db: Database,
+    cache: PriceCache,
+    source: MarketDataSource,
+    raw_ticker: str,
+    quantity: float,
+    side: str,
+    user_id: str = DEFAULT_USER,
+) -> dict:
+    """Execute a trade, then snapshot the portfolio and re-sync tracking
+    (a full sell of a ticker that is not watched stops tracking it)."""
+    trade = execute_trade(db, cache, raw_ticker, quantity, side, user_id)
+    record_snapshot(db, cache, user_id)
+    await sync_tracking(db, source, trade["ticker"], user_id)
     return trade
