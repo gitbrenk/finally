@@ -16,7 +16,14 @@ def settings(tmp_path):
     """Isolated settings: temp database, simulator, mock LLM, no .env."""
     from app.config import Settings
 
-    return Settings(_env_file=None, db_path=str(tmp_path / "test.db"), llm_mock=True)
+    return Settings(
+        _env_file=None,
+        db_path=str(tmp_path / "test.db"),
+        llm_mock=True,
+        # Pin keys so real ones in the environment never reach tests.
+        openrouter_api_key="",
+        massive_api_key="",
+    )
 
 
 @pytest.fixture
