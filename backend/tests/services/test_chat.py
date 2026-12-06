@@ -47,7 +47,7 @@ def test_schema_has_every_property_required():
 
 # --- call_llm with a stubbed litellm ---------------------------------------------
 
-KEYED = Settings(_env_file=None, openrouter_api_key="k")
+KEYED = Settings(_env_file=None, openrouter_api_key="k", llm_mock=False)
 VALID = json.dumps({"message": "hi", "trades": [], "watchlist_changes": []})
 
 
@@ -99,7 +99,7 @@ async def test_call_llm_provider_error(monkeypatch):
 
 async def test_call_llm_without_key():
     with pytest.raises(AppError) as exc:
-        await chat.call_llm([], Settings(_env_file=None))
+        await chat.call_llm([], Settings(_env_file=None, openrouter_api_key=""))
     assert exc.value.message == "OPENROUTER_API_KEY not set"
 
 
@@ -135,8 +135,9 @@ async def test_real_path_builds_prompt_with_context_and_history(env, monkeypatch
     await chat.handle_chat("and now?", KEYED, db, cache, source)
     msgs = calls[1]["messages"]
     assert msgs[0]["role"] == "system" and "FinAlly" in msgs[0]["content"]
-    assert '"AAPL"' in msgs[1]["content"]  # portfolio context
-    assert [m["content"] for m in msgs[2:]] == ["buy one apple", "Bought.", "and now?"]
+    assert '"AAPL"' in msgs[0]["content"]  # portfolio context in the same message
+    assert [m["role"] for m in msgs].count("system") == 1
+    assert [m["content"] for m in msgs[1:]] == ["buy one apple", "Bought.", "and now?"]
 
 
 async def test_failed_actions_are_reported_and_others_still_run(env, monkeypatch):

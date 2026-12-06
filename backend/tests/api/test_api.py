@@ -11,7 +11,9 @@ def test_health(client):
 
 
 def test_health_reports_massive_eod(tmp_path, monkeypatch):
-    s = Settings(_env_file=None, db_path=str(tmp_path / "x.db"), massive_api_key="k")
+    s = Settings(
+        _env_file=None, db_path=str(tmp_path / "x.db"), massive_api_key="k", massive_plan="free"
+    )
     app = create_app(s, static_dir=None)
     # Do not call Massive in tests: the source falls back to seed prices on error.
     monkeypatch.setattr("app.market.massive_eod.fetch_latest_closes", lambda *a: {})

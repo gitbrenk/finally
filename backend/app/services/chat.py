@@ -32,10 +32,11 @@ You can:
 - Execute trades when the user asks or agrees, via "trades"
 - Manage the watchlist proactively, via "watchlist_changes"
 
-Be concise and data-driven. Only include trades the user asked for or agreed to. \
-Watchlist changes are applied before trades, so you can add a ticker and buy it in \
-one reply. Always respond with JSON matching the required schema; use empty arrays \
-when there are no actions."""
+Be concise and data-driven, and base every number on the portfolio data below. \
+Only include trades the user asked for or agreed to. Watchlist changes are applied \
+before trades, so you can add a ticker and buy it in one reply. Always respond with \
+JSON matching the required schema. "trades" and "watchlist_changes" must be empty \
+arrays [] unless you are making a real change: never add placeholder entries."""
 
 
 # --- Structured output schema --------------------------------------------------
@@ -229,9 +230,11 @@ async def handle_chat(
     if settings.llm_mock:
         reply = mock_response(message)
     else:
+        # One system message: with two, the model ignored the portfolio context
+        # in live testing (answered "$0 cash, 0 tickers").
+        system = f"{SYSTEM_PROMPT}\n\n{_context(db, cache, user_id)}"
         messages = [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "system", "content": _context(db, cache, user_id)},
+            {"role": "system", "content": system},
             *history,
             {"role": "user", "content": message},
         ]
