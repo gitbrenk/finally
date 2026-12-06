@@ -20,7 +20,7 @@ This is the capstone project for an agentic AI coding course. It is built entire
 | Settings, database, portfolio, watchlist and health APIs, lifespan, static serving | ✅ Done (`feat/backend-core`) — 183 backend tests incl. chat | §5, §7, §8 |
 | Chat API (LLM + mock mode) | ✅ Done (`feat/chat`) — live OpenRouter call not yet smoke-tested (no key) | §9 |
 | Frontend | ✅ Done (`feat/frontend`) — static export; 21 Vitest tests; checked in a browser against the backend (mock LLM) | §10 |
-| Docker, scripts | ⏳ To do | §11 |
+| Docker, scripts | ✅ Done (`feat/docker`) — image builds and runs healthy; start/stop scripts tested on Windows (PowerShell and Git Bash) | §11 |
 | Repo hygiene: `.gitignore` (`lib/` → `/lib/`; add `db/*.db`, `node_modules/`, `.next/`, `out/`), `db/.gitkeep`, `.env.example` | ✅ Done (`feat/backend-core`) | §4, §5 |
 | E2E tests | ⏳ To do | §12 |
 
@@ -607,7 +607,7 @@ Stage 2: Python 3.12 slim
   - Install uv
   - Copy backend/
   - uv sync --frozen --no-dev (install Python dependencies from lockfile)
-  - Copy frontend build output into a static/ directory
+  - Copy frontend build output into backend/static/
   - Create a non-root user; create /app/db owned by that user (so a fresh named volume is writable)
   - Run as the non-root user
   - Expose port 8000
@@ -627,7 +627,7 @@ The SQLite database persists via a named Docker volume:
 docker run -v finally-data:/app/db -p 8000:8000 --env-file .env finally
 ```
 
-Image layout: the backend lives at `/app` and the frontend export at `/app/static`; the Dockerfile sets `ENV DB_PATH=/app/db/finally.db`. The named volume `finally-data` is mounted at `/app/db`, and the backend writes `finally.db` there. (The project's own `db/` directory is used only for local `uv run`, or if you choose a bind mount instead of the named volume.)
+Image layout mirrors the repo: the backend lives at `/app/backend` and the frontend export at `/app/backend/static` (where the backend serves it from), so the project root is `/app` and the default database path is `/app/db/finally.db` even if `.env` sets an empty `DB_PATH=`. The Dockerfile also sets `ENV DB_PATH=/app/db/finally.db`. The named volume `finally-data` is mounted at `/app/db`, and the backend writes `finally.db` there. (The project's own `db/` directory is used only for local `uv run`, or if you choose a bind mount instead of the named volume.)
 
 ### Start/Stop Scripts
 
