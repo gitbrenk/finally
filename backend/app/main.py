@@ -12,7 +12,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from app.api import health, portfolio, watchlist
+from app.api import chat, health, portfolio, watchlist
 from app.api.deps import AppState
 from app.config import Settings, get_settings
 from app.db import Database
@@ -89,6 +89,7 @@ def create_app(
     app.include_router(health.router)
     app.include_router(portfolio.router)
     app.include_router(watchlist.router)
+    app.include_router(chat.router)
     app.include_router(create_stream_router(cache))
     if static_dir and static_dir.is_dir():
         app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")

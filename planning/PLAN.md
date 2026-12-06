@@ -17,8 +17,8 @@ This is the capstone project for an agentic AI coding course. It is built entire
 | Price continuity across restarts (`start(tickers, initial_prices)`) and Massive free-plan source (`MassiveEodDataSource`, `MASSIVE_PLAN`) | ✅ Done (PR #6; `last_prices` table and wiring in `feat/backend-core`) | §6, §7 |
 | Market data follow-ups: factory reads `MASSIVE_API_KEY`, `MASSIVE_PLAN` and `MASSIVE_POLL_INTERVAL` from settings (not `os.environ`); `PriceCache.remove()` bumps `version`; SSE sends `{}` when nothing is tracked | ✅ Done (`feat/backend-core`) | §5, §6 |
 | Tracked-ticker union (watchlist + open positions) | ✅ Done (`feat/backend-core`) | §6 |
-| Settings, database, portfolio, watchlist and health APIs, lifespan, static serving | ✅ Done (`feat/backend-core`) — 161 backend tests | §5, §7, §8 |
-| Chat API (LLM + mock mode) | ⏳ To do — Backend agent | §9 |
+| Settings, database, portfolio, watchlist and health APIs, lifespan, static serving | ✅ Done (`feat/backend-core`) — 183 backend tests incl. chat | §5, §7, §8 |
+| Chat API (LLM + mock mode) | ✅ Done (`feat/chat`) — live OpenRouter call not yet smoke-tested (no key) | §9 |
 | Frontend | ⏳ To do — Frontend agent | §10 |
 | Docker, scripts | ⏳ To do | §11 |
 | Repo hygiene: `.gitignore` (`lib/` → `/lib/`; add `db/*.db`, `node_modules/`, `.next/`, `out/`), `db/.gitkeep`, `.env.example` | ✅ Done (`feat/backend-core`) | §4, §5 |
