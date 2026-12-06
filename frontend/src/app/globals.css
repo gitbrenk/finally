@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ground: #0d1117;
+  --color-panel: #121923;
+  --color-raised: #18212d;
+  --color-line: #243042;
+  --color-ink: #d6dde6;
+  --color-dim: #7f8a99;
+  --color-up: #3fb68b;
+  --color-down: #e5534b;
+  --color-accent: #ecad0a;
+  --color-blue: #209dd7;
+  --color-purple: #753991;
+
+  --font-sans: var(--font-plex-condensed), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum";
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* Price flash: the overlay remounts on each tick (keyed by timestamp) and fades out. */
+@keyframes flash-up {
+  from {
+    background-color: rgb(63 182 139 / 0.35);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+@keyframes flash-down {
+  from {
+    background-color: rgb(229 83 75 / 0.35);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.flash-up {
+  animation: flash-up 500ms ease-out forwards;
+}
+.flash-down {
+  animation: flash-down 500ms ease-out forwards;
+}
+
+@keyframes pulse-dot {
+  50% {
+    opacity: 0.35;
+  }
+}
+.pulse-dot {
+  animation: pulse-dot 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-up,
+  .flash-down,
+  .pulse-dot {
+    animation: none;
+  }
+}
+
+/* Quiet scrollbars for dense panels. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}

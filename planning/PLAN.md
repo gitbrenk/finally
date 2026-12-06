@@ -19,7 +19,7 @@ This is the capstone project for an agentic AI coding course. It is built entire
 | Tracked-ticker union (watchlist + open positions) | ✅ Done (`feat/backend-core`) | §6 |
 | Settings, database, portfolio, watchlist and health APIs, lifespan, static serving | ✅ Done (`feat/backend-core`) — 183 backend tests incl. chat | §5, §7, §8 |
 | Chat API (LLM + mock mode) | ✅ Done (`feat/chat`) — live OpenRouter call not yet smoke-tested (no key) | §9 |
-| Frontend | ⏳ To do — Frontend agent | §10 |
+| Frontend | ✅ Done (`feat/frontend`) — static export; 21 Vitest tests; checked in a browser against the backend (mock LLM) | §10 |
 | Docker, scripts | ⏳ To do | §11 |
 | Repo hygiene: `.gitignore` (`lib/` → `/lib/`; add `db/*.db`, `node_modules/`, `.next/`, `out/`), `db/.gitkeep`, `.env.example` | ✅ Done (`feat/backend-core`) | §4, §5 |
 | E2E tests | ⏳ To do | §12 |
