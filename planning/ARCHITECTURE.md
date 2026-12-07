@@ -7,8 +7,7 @@ was implemented.
 
 **Keep this up to date.** Whenever the software stack changes (a new library, service,
 data store, runtime version or deployment step), update this document _and_
-[architecture.svg](architecture.svg) in the same pull request. After editing the SVG,
-refresh the preview image `architecture-check.png` at the repo root.
+[architecture.svg](architecture.svg) in the same pull request.
 
 ![FinAlly software architecture](architecture.svg)
 
